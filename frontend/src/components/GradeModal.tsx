@@ -175,20 +175,24 @@ export const GradeModal: React.FC<Props> = ({
                 <div style={{ display: 'flex', gap: 4 }}>
                   <input
                     className="mono"
-                    type="number"
-                    step="0.5"
-                    min="0.25"
-                    max="10"
+                    type="text"
+                    inputMode="decimal"
+                    required
                     value={weight}
                     onChange={(e) => setWeight(e.target.value)}
-                    style={{ width: '100%' }}
+                    placeholder="z. B. 1 oder 2"
+                    style={{ width: '100%', minWidth: 60 }}
                   />
-                  <button type="button" className="btn-sm mono" onClick={() => setWeight('1')}>
-                    1×
-                  </button>
-                  <button type="button" className="btn-sm mono" onClick={() => setWeight('2')}>
-                    2×
-                  </button>
+                  {['0.5', '1', '2'].map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      className={`btn-sm mono ${weight.replace(',', '.') === w ? 'btn-primary' : ''}`}
+                      onClick={() => setWeight(w)}
+                    >
+                      {w}×
+                    </button>
+                  ))}
                 </div>
               </div>
 
