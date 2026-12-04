@@ -286,6 +286,7 @@ export const App: React.FC = () => {
                 </div>
               </div>
             ) : (
+              <>
               <div className="desktop-only" style={{ overflowX: 'auto' }}>
                 <table className="subject-table">
                   <thead>
@@ -479,6 +480,7 @@ export const App: React.FC = () => {
                   );
                 })}
               </div>
+              </>
             )}
           </div>
 
