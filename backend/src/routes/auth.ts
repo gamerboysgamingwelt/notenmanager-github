@@ -1,0 +1,183 @@
+import { Router } from 'express';
+import bcrypt from 'bcrypt';
+import crypto from 'crypto';
+import { z } from 'zod';
+import { db } from '../db/database';
+import {
+  AuthRequest,
+  requireAuth,
+  signToken,
+  setAuthCookie,
+  clearAuthCookie,
+} from '../middleware/auth';
+import { buildBavarianDefaultSubjects } from '../services/defaultSubjects';
+
+const router = Router();
+
+const registerSchema = z.object({
+  email: z.string().email('Ungültige E-Mail-Adresse').max(120),
+  password: z.string().min(6, 'Passwort muss mindestens 6 Zeichen haben').max(100),
+  name: z.string().min(1, 'Name ist erforderlich').max(80),
+  school_class: z.string().max(20).optional().default(''),
+  school_year: z.string().max(20).optional().default('2026/2027'),
+  branch: z.enum(['I', 'II', 'IIIa', 'IIIb']).optional().default('I'),
+  branch3b: z.enum(['We', 'EG', 'Ku', 'Soz']).optional().default('We'),
+  religion: z.enum(['K', 'Ev', 'Eth']).optional().default('K'),
+  sport: z.enum(['Sm', 'Sw']).optional().default('Sm'),
+});
+
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+
+const profileSchema = z.object({
+  name: z.string().min(1).max(80),
+  school_class: z.string().max(20),
+  school_year: z.string().max(20),
+});
+
+router.post('/register', async (req, res) => {
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Ungültige Eingaben' });
+    return;
+  }
+
+  const { email, password, name, school_class, school_year, branch, branch3b, religion, sport } =
+    parsed.data;
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
+  if (existing) {
+    res.status(409).json({ error: 'E-Mail-Adresse ist bereits registriert' });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const info = db
+    .prepare(
+      `INSERT INTO users (email, password_hash, name, school_class, school_year)
+       VALUES (?, ?, ?, ?, ?)`
+    )
+    .run(normalizedEmail, passwordHash, name.trim(), school_class.trim(), school_year.trim());
+
+  const userId = Number(info.lastInsertRowid);
+
+  // Standardfächer für die bayerische Realschule (passend zu Zweig, Religion/Ethik & Sport)
+  const defaultSubjects = buildBavarianDefaultSubjects({ branch, branch3b, religion, sport });
+
+  const insertDefaultSubj = db.prepare(
+    'INSERT INTO subjects (user_id, short_name, full_name, teacher, is_promotion_subject) VALUES (?, ?, ?, ?, ?)'
+  );
+  const seedTx = db.transaction(() => {
+    for (const s of defaultSubjects) {
+      insertDefaultSubj.run(userId, s.short_name, s.full_name, '', s.is_promotion_subject);
+    }
+  });
+  seedTx();
+
+  const token = signToken(userId);
+  setAuthCookie(res, token);
+
+  const user = db
+    .prepare(
+      `SELECT id, email, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+       FROM users WHERE id = ?`
+    )
+    .get(userId);
+
+  res.status(201).json({ user });
+});
+
+router.post('/login', async (req, res) => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Ungültige E-Mail oder Passwort' });
+    return;
+  }
+
+  const normalizedEmail = parsed.data.email.trim().toLowerCase();
+  const row = db
+    .prepare(
+      `SELECT id, email, password_hash, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+       FROM users WHERE email = ?`
+    )
+    .get(normalizedEmail) as
+    | {
+        id: number;
+        email: string;
+        password_hash: string;
+        name: string;
+        school_class: string;
+        school_year: string;
+        share_token: string | null;
+        notify_3d: number;
+        notify_1d: number;
+        notify_day_of: number;
+      }
+    | undefined;
+
+  if (!row) {
+    res.status(401).json({ error: 'E-Mail oder Passwort falsch' });
+    return;
+  }
+
+  const valid = await bcrypt.compare(parsed.data.password, row.password_hash);
+  if (!valid) {
+    res.status(401).json({ error: 'E-Mail oder Passwort falsch' });
+    return;
+  }
+
+  const token = signToken(row.id);
+  setAuthCookie(res, token);
+
+  const { password_hash: _, ...user } = row;
+  res.json({ user });
+});
+
+router.post('/logout', (_req, res) => {
+  clearAuthCookie(res);
+  res.json({ ok: true });
+});
+
+router.get('/me', requireAuth, (req: AuthRequest, res) => {
+  res.json({ user: req.user });
+});
+
+router.put('/profile', requireAuth, (req: AuthRequest, res) => {
+  const parsed = profileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Ungültige Profil-Daten' });
+    return;
+  }
+
+  db.prepare(`UPDATE users SET name = ?, school_class = ?, school_year = ? WHERE id = ?`).run(
+    parsed.data.name.trim(),
+    parsed.data.school_class.trim(),
+    parsed.data.school_year.trim(),
+    req.user!.id
+  );
+
+  const user = db
+    .prepare(
+      `SELECT id, email, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+       FROM users WHERE id = ?`
+    )
+    .get(req.user!.id);
+
+  res.json({ user });
+});
+
+router.post('/share-token', requireAuth, (req: AuthRequest, res) => {
+  const token = crypto.randomBytes(18).toString('base64url');
+  db.prepare('UPDATE users SET share_token = ? WHERE id = ?').run(token, req.user!.id);
+  res.json({ share_token: token });
+});
+
+router.delete('/share-token', requireAuth, (req: AuthRequest, res) => {
+  db.prepare('UPDATE users SET share_token = NULL WHERE id = ?').run(req.user!.id);
+  res.json({ ok: true });
+});
+
+export default router;

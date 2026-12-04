@@ -1,0 +1,17 @@
+services:
+  notenmanager:
+    build: .
+    container_name: realschul-notenmanager
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATABASE_PATH=/app/data/notenmanager.db
+    volumes:
+      - notenmanager_data:/app/data
+
+volumes:
+  notenmanager_data:

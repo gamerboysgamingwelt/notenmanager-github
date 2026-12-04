@@ -1,0 +1,92 @@
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import { db } from '../db/database';
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  name: string;
+  school_class: string;
+  school_year: string;
+  share_token: string | null;
+  notify_3d: number;
+  notify_1d: number;
+  notify_day_of: number;
+}
+
+export interface AuthRequest extends Request {
+  user?: AuthUser;
+}
+
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production';
+export const AUTH_COOKIE_NAME = 'rsnm_session';
+
+export function signToken(userId: number): string {
+  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: '30d' });
+}
+
+export function setAuthCookie(res: Response, token: string): void {
+  const isSecure = process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
+  res.cookie(AUTH_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isSecure,
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    path: '/',
+  });
+}
+
+export function clearAuthCookie(res: Response): void {
+  res.clearCookie(AUTH_COOKIE_NAME, { path: '/' });
+}
+
+export function requireAuth(req: AuthRequest, res: Response, next: NextFunction): void {
+  const token = req.cookies?.[AUTH_COOKIE_NAME];
+  if (!token) {
+    res.status(401).json({ error: 'Nicht angemeldet' });
+    return;
+  }
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET) as { userId: number };
+    const user = db
+      .prepare(
+        `SELECT id, email, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+         FROM users WHERE id = ?`
+      )
+      .get(payload.userId) as AuthUser | undefined;
+
+    if (!user) {
+      clearAuthCookie(res);
+      res.status(401).json({ error: 'Sitzung ungültig' });
+      return;
+    }
+
+    req.user = user;
+    next();
+  } catch {
+    clearAuthCookie(res);
+    res.status(401).json({ error: 'Sitzung abgelaufen' });
+  }
+}
+
+export function optionalAuth(req: AuthRequest, _res: Response, next: NextFunction): void {
+  const token = req.cookies?.[AUTH_COOKIE_NAME];
+  if (!token) {
+    next();
+    return;
+  }
+  try {
+    const payload = jwt.verify(token, JWT_SECRET) as { userId: number };
+    const user = db
+      .prepare(
+        `SELECT id, email, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+         FROM users WHERE id = ?`
+      )
+      .get(payload.userId) as AuthUser | undefined;
+    if (user) req.user = user;
+  } catch {
+    // ignore invalid token for optional auth
+  }
+  next();
+}

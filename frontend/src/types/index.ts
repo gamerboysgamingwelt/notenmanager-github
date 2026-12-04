@@ -1,0 +1,90 @@
+export type GradeType =
+  | 'Schulaufgabe'
+  | 'Kurzarbeit'
+  | 'Stegreifaufgabe (Ex)'
+  | 'Abfrage / Mündlich'
+  | 'Referat'
+  | 'Hausaufgabe'
+  | 'Mitarbeit / Praktisch';
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  school_class: string;
+  school_year: string;
+  share_token: string | null;
+  notify_3d: number;
+  notify_1d: number;
+  notify_day_of: number;
+}
+
+export interface Subject {
+  id: number;
+  short_name: string;
+  full_name: string;
+  teacher: string;
+  is_promotion_subject: number;
+  created_at?: string;
+}
+
+export interface Grade {
+  id: number;
+  subject_id: number;
+  value: number;
+  weight: number;
+  type: GradeType;
+  date: string;
+  note: string;
+  calendar_event_uid?: string | null;
+  created_at?: string;
+}
+
+export interface IcalFeed {
+  id: number;
+  label: string;
+  url: string;
+  category: string;
+  color: string;
+  last_synced_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface CalendarEvent {
+  id: number;
+  feed_id: number;
+  uid: string;
+  title: string;
+  description: string;
+  location: string;
+  start_date: string;
+  end_date: string | null;
+  all_day: number;
+  category: string;
+  color: string;
+  is_exam: number;
+  subject_hint: string;
+  has_grade: number;
+}
+
+export interface FeedbackItem {
+  id: number;
+  author_name: string;
+  category: 'Vorschlag' | 'Bug-Report';
+  title: string;
+  description: string;
+  status: 'Neu' | 'Geplant' | 'Umgesetzt';
+  created_at: string;
+}
+
+export interface PushConfig {
+  enabled: boolean;
+  vapidPublicKey: string;
+  subscriptionCount: number;
+  settings: {
+    notify_3d: boolean;
+    notify_1d: boolean;
+    notify_day_of: boolean;
+  };
+}
