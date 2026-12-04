@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BarChart3,
   Bell,
+  Calculator,
   Calendar,
   FileScan,
   LogOut,
   Moon,
+  Pencil,
   Plus,
   Settings,
   Share2,
@@ -27,6 +30,8 @@ import { CalendarSettingsModal } from './components/CalendarSettingsModal';
 import { ScannerModal } from './components/ScannerModal';
 import { SettingsModal } from './components/SettingsModal';
 import { FeedbackFooter } from './components/FeedbackFooter';
+import { SimulatorModal } from './components/SimulatorModal';
+import { StatsModal } from './components/StatsModal';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -64,6 +69,13 @@ export const App: React.FC = () => {
   }>({ open: false, grade: null });
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [scannerModalOpen, setScannerModalOpen] = useState(false);
+  const [simulatorModal, setSimulatorModal] = useState<{ open: boolean; subjectId?: number }>({
+    open: false,
+  });
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState<'all' | 'promo' | 'graded' | 'risk'>('all');
+  const [subjectSort, setSubjectSort] = useState<'default' | 'worst' | 'best' | 'az'>('default');
   const [settingsModal, setSettingsModal] = useState<{
     open: boolean;
     tab: 'profile' | 'push' | 'backup' | 'share';
@@ -162,6 +174,56 @@ export const App: React.FC = () => {
     (e) => Boolean(e.is_exam) && new Date(e.start_date) >= new Date(new Date().setHours(0, 0, 0, 0))
   ).length;
 
+  // Vorrückungs-Check (Bayerische Realschule RSO § 30)
+  const promoRounded = subjects
+    .filter((s) => Boolean(s.is_promotion_subject))
+    .map((s) => {
+      const avg = calcSubjectAverage(grades.filter((g) => g.subject_id === s.id));
+      return avg !== null ? Math.min(6, Math.max(1, Math.round(avg))) : null;
+    })
+    .filter((v): v is number => v !== null);
+  const fivesCount = promoRounded.filter((v) => v === 5).length;
+  const sixesCount = promoRounded.filter((v) => v === 6).length;
+  const promotionStatus =
+    promoRounded.length === 0
+      ? null
+      : sixesCount >= 1 || fivesCount >= 2
+      ? { level: 'error' as const, text: `VORRÜCKUNG GEFÄHRDET (${fivesCount}× Note 5, ${sixesCount}× Note 6 in Vorrückungsfächern)` }
+      : fivesCount === 1
+      ? { level: 'warn' as const, text: 'ACHTUNG: 1× Note 5 in einem Vorrückungsfach (noch versetzt, aber knapp)' }
+      : { level: 'success' as const, text: 'VORRÜCKUNG SICHER — keine 5 oder 6 in Vorrückungsfächern' };
+
+  // Filter & Sort subjects
+  const visibleSubjects = subjects
+    .filter((s) => {
+      if (subjectFilter === 'promo' && !s.is_promotion_subject) return false;
+      const subGrades = grades.filter((g) => g.subject_id === s.id);
+      const avg = calcSubjectAverage(subGrades);
+      if (subjectFilter === 'graded' && subGrades.length === 0) return false;
+      if (subjectFilter === 'risk' && (avg === null || avg < 4.5)) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          s.short_name.toLowerCase().includes(q) ||
+          s.full_name.toLowerCase().includes(q) ||
+          s.teacher.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (subjectSort === 'az') return a.full_name.localeCompare(b.full_name, 'de');
+      if (subjectSort === 'worst' || subjectSort === 'best') {
+        const avgA = calcSubjectAverage(grades.filter((g) => g.subject_id === a.id));
+        const avgB = calcSubjectAverage(grades.filter((g) => g.subject_id === b.id));
+        if (avgA === null && avgB === null) return 0;
+        if (avgA === null) return 1;
+        if (avgB === null) return -1;
+        return subjectSort === 'worst' ? avgB - avgA : avgA - avgB;
+      }
+      return 0;
+    });
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -173,6 +235,14 @@ export const App: React.FC = () => {
         </div>
 
         <div className="topbar-actions">
+          <button className="btn-sm" onClick={() => setSimulatorModal({ open: true })} disabled={subjects.length === 0}>
+            <Calculator size={13} />
+            <span>Rechner</span>
+          </button>
+          <button className="btn-sm" onClick={() => setStatsModalOpen(true)}>
+            <BarChart3 size={13} />
+            <span>Statistik</span>
+          </button>
           <button className="btn-sm" onClick={() => setScannerModalOpen(true)}>
             <FileScan size={13} />
             <span>Zeugnis-Scanner</span>
@@ -242,6 +312,21 @@ export const App: React.FC = () => {
           </div>
         </div>
 
+        {promotionStatus && (
+          <div
+            className={`alert ${
+              promotionStatus.level === 'error'
+                ? 'alert-error'
+                : promotionStatus.level === 'warn'
+                ? 'alert-warn'
+                : 'alert-success'
+            } mono`}
+            style={{ marginBottom: 14, fontWeight: 600 }}
+          >
+            {promotionStatus.text}
+          </div>
+        )}
+
         {/* Main 2-Column Grid */}
         <div className="dashboard-grid">
           {/* Left: Subjects & Grades Table */}
@@ -274,6 +359,46 @@ export const App: React.FC = () => {
               </div>
             </div>
 
+            {subjects.length > 0 && (
+              <div
+                style={{
+                  padding: '8px 12px',
+                  borderBottom: '1px solid var(--border)',
+                  display: 'flex',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                  background: 'var(--bg)',
+                }}
+              >
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Fach oder Lehrer suchen..."
+                  style={{ flex: '1 1 160px', minHeight: 32 }}
+                />
+                <select
+                  value={subjectFilter}
+                  onChange={(e) => setSubjectFilter(e.target.value as 'all' | 'promo' | 'graded' | 'risk')}
+                  style={{ minHeight: 32 }}
+                >
+                  <option value="all">Alle Fächer</option>
+                  <option value="promo">Nur Vorrückung (X)</option>
+                  <option value="graded">Nur mit Noten</option>
+                  <option value="risk">Gefährdet (≥ 4,5)</option>
+                </select>
+                <select
+                  value={subjectSort}
+                  onChange={(e) => setSubjectSort(e.target.value as 'default' | 'worst' | 'best' | 'az')}
+                  style={{ minHeight: 32 }}
+                >
+                  <option value="default">Sort: Standard</option>
+                  <option value="worst">Schlechteste zuerst</option>
+                  <option value="best">Beste zuerst</option>
+                  <option value="az">Alphabetisch A–Z</option>
+                </select>
+              </div>
+            )}
+
             {subjects.length === 0 ? (
               <div className="panel-body" style={{ color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div>
@@ -297,11 +422,11 @@ export const App: React.FC = () => {
                       <th>Noten (Klick zum Bearbeiten)</th>
                       <th style={{ textAlign: 'right', width: 96 }}>Ø Schnitt</th>
                       <th className="hide-mobile" style={{ textAlign: 'center', width: 52 }}>Zgn.</th>
-                      <th style={{ textAlign: 'right', width: 48 }}>+</th>
+                      <th style={{ textAlign: 'right', width: 104 }}>Aktionen</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {subjects.map((s) => {
+                    {visibleSubjects.map((s) => {
                       const subGrades = grades.filter((g) => g.subject_id === s.id);
                       const avg = calcSubjectAverage(subGrades);
                       const rounded = avg !== null ? Math.min(6, Math.max(1, Math.round(avg))) : null;
@@ -386,15 +511,31 @@ export const App: React.FC = () => {
                             )}
                           </td>
                           <td style={{ textAlign: 'right' }}>
-                            <button
-                              className="btn-sm"
-                              title="Note hinzufügen"
-                              onClick={() =>
-                                setGradeModal({ open: true, grade: null, defaultSubjectId: s.id })
-                              }
-                            >
-                              <Plus size={12} />
-                            </button>
+                            <div style={{ display: 'inline-flex', gap: 4 }}>
+                              <button
+                                className="btn-sm"
+                                title="Fach bearbeiten / löschen"
+                                onClick={() => setSubjectModal({ open: true, subject: s })}
+                              >
+                                <Pencil size={12} />
+                              </button>
+                              <button
+                                className="btn-sm"
+                                title="Notenrechner für dieses Fach"
+                                onClick={() => setSimulatorModal({ open: true, subjectId: s.id })}
+                              >
+                                <Calculator size={12} />
+                              </button>
+                              <button
+                                className="btn-sm btn-primary"
+                                title="Note hinzufügen"
+                                onClick={() =>
+                                  setGradeModal({ open: true, grade: null, defaultSubjectId: s.id })
+                                }
+                              >
+                                <Plus size={12} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -404,7 +545,7 @@ export const App: React.FC = () => {
               </div>
 
               <div className="mobile-only mobile-subject-list">
-                {subjects.map((s) => {
+                {visibleSubjects.map((s) => {
                   const subGrades = grades.filter((g) => g.subject_id === s.id);
                   const avg = calcSubjectAverage(subGrades);
                   const rounded = avg !== null ? Math.min(6, Math.max(1, Math.round(avg))) : null;
@@ -443,6 +584,14 @@ export const App: React.FC = () => {
                               {rounded}
                             </span>
                           )}
+                          <button
+                            className="btn-sm"
+                            style={{ minWidth: 34 }}
+                            title="Fach bearbeiten"
+                            onClick={() => setSubjectModal({ open: true, subject: s })}
+                          >
+                            <Pencil size={13} />
+                          </button>
                           <button
                             className="btn-sm btn-primary"
                             style={{ minWidth: 36 }}
@@ -543,6 +692,23 @@ export const App: React.FC = () => {
           onClose={() => setSettingsModal((s) => ({ ...s, open: false }))}
           onUserUpdated={setUser}
           onDataChanged={loadData}
+        />
+      )}
+
+      {simulatorModal.open && (
+        <SimulatorModal
+          subjects={subjects}
+          grades={grades}
+          initialSubjectId={simulatorModal.subjectId}
+          onClose={() => setSimulatorModal({ open: false })}
+        />
+      )}
+
+      {statsModalOpen && (
+        <StatsModal
+          subjects={subjects}
+          grades={grades}
+          onClose={() => setStatsModalOpen(false)}
         />
       )}
     </div>
