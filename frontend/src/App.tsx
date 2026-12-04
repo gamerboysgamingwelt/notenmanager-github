@@ -286,7 +286,7 @@ export const App: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="desktop-only" style={{ overflowX: 'auto' }}>
                 <table className="subject-table">
                   <thead>
                     <tr>
@@ -400,6 +400,84 @@ export const App: React.FC = () => {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="mobile-only mobile-subject-list">
+                {subjects.map((s) => {
+                  const subGrades = grades.filter((g) => g.subject_id === s.id);
+                  const avg = calcSubjectAverage(subGrades);
+                  const rounded = avg !== null ? Math.min(6, Math.max(1, Math.round(avg))) : null;
+                  const isKippe = avg !== null && Math.abs((avg % 1) - 0.5) <= 0.05;
+                  return (
+                    <div key={s.id} className="mobile-subject-card">
+                      <div className="mobile-subject-top">
+                        <div className="mobile-subject-left">
+                          <button
+                            className="btn-sm mono"
+                            style={{ fontWeight: 700, minWidth: 44 }}
+                            onClick={() => setSubjectModal({ open: true, subject: s })}
+                          >
+                            {s.short_name}
+                          </button>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {s.full_name}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                              {s.is_promotion_subject ? 'Vorrückung (X)' : 'Nebenfach'}
+                              {s.teacher ? ` · ${s.teacher}` : ''}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mobile-subject-right">
+                          <div style={{ textAlign: 'right' }}>
+                            <div className={`mono ${avg !== null ? getGradeColorClass(avg) : ''}`} style={{ fontWeight: 700, fontSize: 15 }}>
+                              Ø {formatAvg(avg)}
+                            </div>
+                            {isKippe && <span className="kippe-tag">KIPPE</span>}
+                          </div>
+                          {rounded !== null && (
+                            <span className={`zeugnis-box mono ${getGradeColorClass(rounded)}`}>
+                              {rounded}
+                            </span>
+                          )}
+                          <button
+                            className="btn-sm btn-primary"
+                            style={{ minWidth: 36 }}
+                            onClick={() =>
+                              setGradeModal({ open: true, grade: null, defaultSubjectId: s.id })
+                            }
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grade-list">
+                        {subGrades.length === 0 ? (
+                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Noch keine Noten</span>
+                        ) : (
+                          subGrades.map((g) => (
+                            <button
+                              key={g.id}
+                              type="button"
+                              className="grade-chip mono"
+                              onClick={() => setGradeModal({ open: true, grade: g })}
+                            >
+                              <span className={`grade-val ${getGradeColorClass(g.value)}`}>
+                                {g.value}
+                              </span>
+                              <span className="grade-meta">
+                                {getGradeShortLabel(g.type)}×{g.weight}
+                              </span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
