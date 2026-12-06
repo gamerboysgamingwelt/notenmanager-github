@@ -62,9 +62,24 @@ export async function sendPushToUser(
 export async function processScheduledReminders(): Promise<void> {
   if (!pushConfigured) return;
 
+  // Use Europe/Berlin local time & enforce quiet hours (only notify between 07:00 and 21:00)
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-  const currentHour = now.getHours();
+  const berlinParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+
+  const getPart = (type: string) => berlinParts.find((p) => p.type === type)?.value || '';
+  const todayStr = `${getPart('year')}-${getPart('month')}-${getPart('day')}`;
+  const currentHour = Number(getPart('hour'));
+
+  if (currentHour < 7 || currentHour >= 21) {
+    return;
+  }
 
   const users = db
     .prepare(
@@ -82,18 +97,26 @@ export async function processScheduledReminders(): Promise<void> {
   for (const user of users) {
     const events = db
       .prepare(
-        `SELECT id, title, start_date, is_exam, subject_hint
+        `SELECT uid, title, start_date, is_exam, subject_hint
          FROM calendar_events
          WHERE user_id = ? AND substr(start_date, 1, 10) >= ?
          ORDER BY start_date ASC`
       )
       .all(user.id, todayStr) as Array<{
-      id: number;
+      uid: string;
       title: string;
       start_date: string;
       is_exam: number;
       subject_hint: string;
     }>;
+
+    const dueItems: Array<{
+      uid: string;
+      evDateStr: string;
+      ruleType: '3d' | '1d' | 'day_of';
+      prefix: string;
+      label: string;
+    }> = [];
 
     for (const ev of events) {
       const evDateStr = ev.start_date.slice(0, 10);
@@ -118,23 +141,50 @@ export async function processScheduledReminders(): Promise<void> {
       if (!ruleType) continue;
 
       const alreadySent = db
-        .prepare('SELECT id FROM sent_notifications WHERE user_id = ? AND event_id = ? AND rule_type = ?')
-        .get(user.id, ev.id, ruleType);
+        .prepare(
+          'SELECT id FROM sent_notifications WHERE user_id = ? AND event_uid = ? AND event_date = ? AND rule_type = ?'
+        )
+        .get(user.id, ev.uid, evDateStr, ruleType);
 
       if (alreadySent) continue;
 
-      const result = await sendPushToUser(user.id, {
-        title: `${prefix}: ${ev.is_exam ? 'Prüfung' : 'Termin'}`,
-        body: ev.subject_hint ? `[${ev.subject_hint}] ${ev.title}` : ev.title,
-        tag: `event-${ev.id}-${ruleType}`,
-        url: '/',
-      });
+      const label = ev.subject_hint ? `[${ev.subject_hint}] ${ev.title}` : ev.title;
+      dueItems.push({ uid: ev.uid, evDateStr, ruleType, prefix, label });
+    }
 
-      if (result.sent > 0) {
-        db.prepare(
-          'INSERT OR IGNORE INTO sent_notifications (user_id, event_id, rule_type) VALUES (?, ?, ?)'
-        ).run(user.id, ev.id, ruleType);
-      }
+    if (dueItems.length === 0) continue;
+
+    // Bundle all due reminders into ONE single notification so the user never gets spammed
+    const title =
+      dueItems.length === 1
+        ? `${dueItems[0].prefix}: Erinnerung`
+        : `${dueItems.length} anstehende Termine`;
+
+    const body =
+      dueItems.length === 1
+        ? dueItems[0].label
+        : dueItems
+            .slice(0, 4)
+            .map((item) => `• ${item.prefix}: ${item.label}`)
+            .join('\n') + (dueItems.length > 4 ? `\n+ ${dueItems.length - 4} weitere` : '');
+
+    const result = await sendPushToUser(user.id, {
+      title,
+      body,
+      tag: `digest-${todayStr}`,
+      url: '/',
+    });
+
+    if (result.sent > 0) {
+      const insertSent = db.prepare(
+        'INSERT OR IGNORE INTO sent_notifications (user_id, event_uid, event_date, rule_type) VALUES (?, ?, ?, ?)'
+      );
+      const tx = db.transaction(() => {
+        for (const item of dueItems) {
+          insertSent.run(user.id, item.uid, item.evDateStr, item.ruleType);
+        }
+      });
+      tx();
     }
   }
 }

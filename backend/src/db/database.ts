@@ -110,12 +110,12 @@ export function initDatabase(): void {
     CREATE TABLE IF NOT EXISTS sent_notifications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
-      event_id INTEGER NOT NULL,
+      event_uid TEXT NOT NULL,
+      event_date TEXT NOT NULL,
       rule_type TEXT NOT NULL,
       sent_at TEXT NOT NULL DEFAULT (datetime('now')),
-      UNIQUE(user_id, event_id, rule_type),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-      FOREIGN KEY (event_id) REFERENCES calendar_events(id) ON DELETE CASCADE
+      UNIQUE(user_id, event_uid, event_date, rule_type),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS feedback (
@@ -130,4 +130,22 @@ export function initDatabase(): void {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
     );
   `);
+
+  // Migrate legacy sent_notifications table (which had event_id + ON DELETE CASCADE)
+  const sentCols = db.prepare('PRAGMA table_info(sent_notifications)').all() as Array<{ name: string }>;
+  if (sentCols.some((c) => c.name === 'event_id')) {
+    db.exec(`
+      DROP TABLE sent_notifications;
+      CREATE TABLE sent_notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        event_uid TEXT NOT NULL,
+        event_date TEXT NOT NULL,
+        rule_type TEXT NOT NULL,
+        sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(user_id, event_uid, event_date, rule_type),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+    `);
+  }
 }
