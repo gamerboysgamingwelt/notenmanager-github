@@ -246,8 +246,17 @@ export const App: React.FC = () => {
       if (!localStorage.getItem('notenmanager_tour_done')) {
         setTimeout(() => setTourOpen(true), 450);
       }
+    } else if (guestMode) {
+      try {
+        const s = JSON.parse(localStorage.getItem('rsnm_guest_subjects') || '[]');
+        const g = JSON.parse(localStorage.getItem('rsnm_guest_grades') || '[]');
+        if (Array.isArray(s)) setSubjects(s);
+        if (Array.isArray(g)) setGrades(g);
+      } catch {
+        // ignore
+      }
     }
-  }, [user, loadData]);
+  }, [user, guestMode, loadData]);
 
   const handleSaveProfiles = (nextProfiles: SchoolProfile[], nextActiveId: string) => {
     saveProfiles(nextProfiles, nextActiveId);
@@ -281,6 +290,26 @@ export const App: React.FC = () => {
   };
 
   const handleSeedDefaults = async () => {
+    if (!user && guestMode) {
+      const localDefaults: Subject[] = [
+        { id: 1, short_name: 'D', full_name: 'Deutsch', teacher: '', is_promotion_subject: 1, weighting_mode: '2:1' },
+        { id: 2, short_name: 'E', full_name: 'Englisch', teacher: '', is_promotion_subject: 1, weighting_mode: '2:1' },
+        { id: 3, short_name: 'M', full_name: 'Mathematik', teacher: '', is_promotion_subject: 1, weighting_mode: '2:1' },
+        { id: 4, short_name: 'Ph', full_name: 'Physik', teacher: '', is_promotion_subject: 1, weighting_mode: '2:1' },
+        { id: 5, short_name: 'C', full_name: 'Chemie', teacher: '', is_promotion_subject: 1, weighting_mode: '1:1' },
+        { id: 6, short_name: 'B', full_name: 'Biologie', teacher: '', is_promotion_subject: 1, weighting_mode: '1:1' },
+        { id: 7, short_name: 'G', full_name: 'Geschichte', teacher: '', is_promotion_subject: 1, weighting_mode: '1:1' },
+        { id: 8, short_name: 'Ek', full_name: 'Geographie (Erdkunde)', teacher: '', is_promotion_subject: 1, weighting_mode: '1:1' },
+        { id: 9, short_name: 'PuG', full_name: 'Politik und Gesellschaft', teacher: '', is_promotion_subject: 1, weighting_mode: '1:1' },
+        { id: 10, short_name: 'IT', full_name: 'Informationstechnologie', teacher: '', is_promotion_subject: 1, weighting_mode: '1:1' },
+        { id: 11, short_name: 'Mu', full_name: 'Musik', teacher: '', is_promotion_subject: 1, weighting_mode: '1:1' },
+        { id: 12, short_name: 'Ku', full_name: 'Kunst', teacher: '', is_promotion_subject: 1, weighting_mode: '1:1' },
+        { id: 13, short_name: 'Sm', full_name: 'Sport', teacher: '', is_promotion_subject: 0, weighting_mode: '1:1' },
+      ];
+      setSubjects(localDefaults);
+      localStorage.setItem('rsnm_guest_subjects', JSON.stringify(localDefaults));
+      return;
+    }
     await api('/subjects/seed-defaults', {
       method: 'POST',
       body: JSON.stringify({
@@ -371,6 +400,24 @@ export const App: React.FC = () => {
           isSim: true,
         },
       ]);
+      setQuickAddSubjectId(null);
+      return;
+    }
+
+    if (!user && guestMode) {
+      const nextGrade: Grade = {
+        id: Date.now(),
+        subject_id: subjectId,
+        value: numVal,
+        weight: numW,
+        type: qaType,
+        date: today,
+        note: qaNote.trim(),
+        semester: activeSem,
+      };
+      const nextList = [nextGrade, ...grades];
+      setGrades(nextList);
+      localStorage.setItem('rsnm_guest_grades', JSON.stringify(nextList));
       setQuickAddSubjectId(null);
       return;
     }
