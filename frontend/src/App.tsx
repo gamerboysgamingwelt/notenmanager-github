@@ -76,7 +76,7 @@ export const App: React.FC = () => {
   }
 
   const [user, setUser] = useState<User | null>(null);
-  const [guestMode, setGuestMode] = useState<boolean>(() => localStorage.getItem('rsnm_guest_mode') === '1');
+  const [guestMode, setGuestMode] = useState<boolean>(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [minSplashDone, setMinSplashDone] = useState(false);
 
@@ -246,17 +246,8 @@ export const App: React.FC = () => {
       if (!localStorage.getItem('notenmanager_tour_done')) {
         setTimeout(() => setTourOpen(true), 450);
       }
-    } else if (guestMode) {
-      try {
-        const s = JSON.parse(localStorage.getItem('rsnm_guest_subjects') || '[]');
-        const g = JSON.parse(localStorage.getItem('rsnm_guest_grades') || '[]');
-        if (Array.isArray(s)) setSubjects(s);
-        if (Array.isArray(g)) setGrades(g);
-      } catch {
-        // ignore
-      }
     }
-  }, [user, guestMode, loadData]);
+  }, [user, loadData]);
 
   const handleSaveProfiles = (nextProfiles: SchoolProfile[], nextActiveId: string) => {
     saveProfiles(nextProfiles, nextActiveId);
@@ -307,7 +298,6 @@ export const App: React.FC = () => {
         { id: 13, short_name: 'Sm', full_name: 'Sport', teacher: '', is_promotion_subject: 0, weighting_mode: '1:1' },
       ];
       setSubjects(localDefaults);
-      localStorage.setItem('rsnm_guest_subjects', JSON.stringify(localDefaults));
       return;
     }
     await api('/subjects/seed-defaults', {
@@ -417,7 +407,6 @@ export const App: React.FC = () => {
       };
       const nextList = [nextGrade, ...grades];
       setGrades(nextList);
-      localStorage.setItem('rsnm_guest_grades', JSON.stringify(nextList));
       setQuickAddSubjectId(null);
       return;
     }
@@ -512,12 +501,10 @@ export const App: React.FC = () => {
     return (
       <AuthView
         onAuth={(u) => {
-          localStorage.removeItem('rsnm_guest_mode');
           setGuestMode(false);
           setUser(u);
         }}
         onLocalGuest={() => {
-          localStorage.setItem('rsnm_guest_mode', '1');
           setGuestMode(true);
         }}
       />
@@ -687,9 +674,6 @@ export const App: React.FC = () => {
                   <Printer size={13} /> Drucken / PDF
                 </button>
                 <div className="tools-divider" />
-                <button type="button" onClick={() => setCloudSyncOpen(true)}>
-                  <Cloud size={13} /> Cloud-Sync ({syncStatus.authenticated ? 'Aktiv' : 'Lokal'})
-                </button>
                 <button type="button" onClick={() => setInfoModalOpen(true)}>
                   <BookOpen size={13} /> Bayern-Schul-Guide & Ferien
                 </button>
@@ -752,7 +736,7 @@ export const App: React.FC = () => {
             }}
           >
             <span>
-              <strong>Lokal-Modus (ohne Account / eigenes Risiko):</strong> Ohne Account gehen Daten bei geleertem Cache oder Gerätewechsel mit sehr hoher Wahrscheinlichkeit verloren!
+              <strong>Demo-Modus (App testen):</strong> Hier wird nichts gespeichert. Erstelle einen kostenlosen Account, damit alle deine Noten sicher auf dem Server gespeichert werden!
             </span>
             <button type="button" className="btn-sm btn-primary" onClick={handleLogout}>
               Jetzt Account erstellen / Einloggen

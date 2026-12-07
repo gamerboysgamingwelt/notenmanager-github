@@ -347,18 +347,10 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
               <button
                 type="button"
                 className="btn-sm"
-                style={{ marginTop: 6, color: 'var(--text-muted)', fontSize: 11.5 }}
-                onClick={() => {
-                  if (
-                    confirm(
-                      'Achtung: Ohne Account werden deine Noten nur lokal im Browser-Cache gespeichert. Bei geleertem Cache, privatem Modus oder Gerätewechsel gehen deine Daten mit sehr hoher Wahrscheinlichkeit verloren! Trotzdem auf eigenes Risiko fortfahren?'
-                    )
-                  ) {
-                    onLocalGuest();
-                  }
-                }}
+                style={{ marginTop: 6, color: 'var(--text-muted)', fontSize: 12 }}
+                onClick={() => onLocalGuest()}
               >
-                Ohne Account fortfahren (nur lokal, auf eigenes Risiko)
+                App unverbindlich testen (Demo-Modus, nichts wird gespeichert)
               </button>
             )}
           </div>
