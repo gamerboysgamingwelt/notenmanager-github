@@ -25,7 +25,7 @@ export const LegalModal: React.FC<Props> = ({ tab, onClose }) => {
             <>
               <strong>1. Verantwortlicher</strong>
               <p style={{ margin: '4px 0 8px' }}>
-                Bayern Notenmanager (notenmanager.ichbingamerboy.de) · Kontakt: marc.tafelmeier@web.de
+                Bayern Notenmanager (notenmanager.ichbingamerboy.de) · Kontakt: notenmanager@ichbingamerboy.de
               </p>
 
               <strong>2. Gespeicherte Daten & Zweck (Art. 6 Abs. 1 lit. b DSGVO)</strong>
@@ -51,7 +51,7 @@ export const LegalModal: React.FC<Props> = ({ tab, onClose }) => {
                 <br />
                 Domain: notenmanager.ichbingamerboy.de
                 <br />
-                E-Mail: marc.tafelmeier@web.de
+                E-Mail: notenmanager@ichbingamerboy.de
               </p>
               <strong>Hinweis</strong>
               <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
