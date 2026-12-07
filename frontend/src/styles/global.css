@@ -792,6 +792,73 @@ button:disabled {
   100% { transform: translateX(260%); }
 }
 
+/* Accessibility: Focus-Visible, Skip Link, Large Font, High Contrast, Reduced Motion */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  background: var(--primary);
+  color: #ffffff;
+  padding: 8px 14px;
+  font-weight: 700;
+  z-index: 1000;
+  border-radius: var(--radius-sm);
+}
+
+.skip-link:focus {
+  left: 8px;
+}
+
+[data-font='large'] body {
+  font-size: 16px;
+}
+
+[data-contrast='high'] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f1f5f9;
+  --border: #0f172a;
+  --border-strong: #000000;
+  --text: #000000;
+  --text-muted: #1e293b;
+  --primary: #003d73;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Cookie Banner */
+.cookie-banner {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 800;
+  background: var(--surface);
+  border-top: 2px solid var(--primary);
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.14);
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+}
+
+.cookie-banner-inner {
+  max-width: 1380px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 /* Print / PDF Export */
 @media print {
   .topbar,

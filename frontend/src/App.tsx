@@ -58,6 +58,7 @@ import { OnboardingTour } from './components/OnboardingTour';
 import { InfoModal } from './components/InfoModal';
 import { TimetableModal } from './components/TimetableModal';
 import { TasksModal, TaskItem } from './components/TasksModal';
+import { CookieBanner } from './components/CookieBanner';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -86,6 +87,8 @@ export const App: React.FC = () => {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
 
   // UI Controls
+  const [largeFont, setLargeFont] = useState<boolean>(() => localStorage.getItem('rsnm_a11y_font') === 'large');
+  const [highContrast, setHighContrast] = useState<boolean>(() => localStorage.getItem('rsnm_a11y_contrast') === 'high');
   const [semester, setSemester] = useState<SemesterFilter>('all');
   const [simMode, setSimMode] = useState(false);
   const [onlyPromotion, setOnlyPromotion] = useState(true);
@@ -133,6 +136,16 @@ export const App: React.FC = () => {
     open: boolean;
     tab: 'profile' | 'push' | 'backup' | 'share';
   }>({ open: false, tab: 'profile' });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-font', largeFont ? 'large' : 'normal');
+    localStorage.setItem('rsnm_a11y_font', largeFont ? 'large' : 'normal');
+  }, [largeFont]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-contrast', highContrast ? 'high' : 'normal');
+    localStorage.setItem('rsnm_a11y_contrast', highContrast ? 'high' : 'normal');
+  }, [highContrast]);
 
   useEffect(() => {
     api<{ user: User }>('/auth/me')
@@ -417,6 +430,9 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Zum Hauptinhalt springen
+      </a>
       {/* Straffe Top-Leiste in Bayerisch-Blau (#005a9e) */}
       <header className="topbar" data-tour="topbar">
         <div className="brand">
@@ -507,6 +523,26 @@ export const App: React.FC = () => {
             <span>Infos</span>
           </button>
 
+          <button
+            type="button"
+            className={`topbar-btn ${largeFont ? 'active' : ''}`}
+            onClick={() => setLargeFont((v) => !v)}
+            title="Große Schrift umschalten (Barrierefreiheit)"
+            aria-label="Große Schrift umschalten"
+          >
+            A+
+          </button>
+
+          <button
+            type="button"
+            className={`topbar-btn ${highContrast ? 'active' : ''}`}
+            onClick={() => setHighContrast((v) => !v)}
+            title="Hohen Kontrast umschalten (Barrierefreiheit)"
+            aria-label="Hohen Kontrast umschalten"
+          >
+            Kontrast
+          </button>
+
           <button type="button" className="topbar-btn" onClick={() => setTourOpen(true)}>
             <HelpCircle size={13} />
             <span>? Tour</span>
@@ -527,7 +563,7 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      <main className="container">
+      <main id="main-content" className="container">
         {simMode && (
           <div
             className="alert alert-warn"
@@ -1040,6 +1076,7 @@ export const App: React.FC = () => {
       </main>
 
       <FeedbackFooter isAdmin={Boolean(user.is_admin)} />
+      <CookieBanner />
 
       {/* Modals */}
       <OnboardingTour
