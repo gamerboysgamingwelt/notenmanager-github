@@ -1,21 +1,12 @@
 stages:
   - build
 
-variables:
-  npm_config_cache: "$CI_PROJECT_DIR/.npm"
-
-cache:
-  paths:
-    - .npm/
-
 backend-build:
   stage: build
   image: node:22-alpine
-  before_script:
-    - apk add --no-cache python3 make g++
   script:
     - cd backend
-    - npm ci
+    - npm install --ignore-scripts --no-audit --no-fund
     - npm run build
 
 frontend-build:
@@ -23,5 +14,5 @@ frontend-build:
   image: node:22-alpine
   script:
     - cd frontend
-    - npm ci
+    - npm install --ignore-scripts --no-audit --no-fund
     - npm run build
