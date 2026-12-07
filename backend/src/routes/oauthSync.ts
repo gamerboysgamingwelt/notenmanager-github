@@ -1,6 +1,10 @@
 import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
+import bcrypt from 'bcrypt';
 import { db } from '../db/database';
+import { setAuthCookie, signToken } from '../middleware/auth';
+import { buildBavarianDefaultSubjects } from '../services/defaultSubjects';
 
 export const oauthRouter = Router();
 export const syncApiRouter = Router();
@@ -63,6 +67,49 @@ function upsertOAuthUser(provider: 'discord' | 'google', providerId: string, dis
   return row.id;
 }
 
+async function ensureAppSessionForOAuth(
+  req: Request,
+  res: Response,
+  provider: 'discord' | 'google',
+  providerId: string,
+  displayName: string
+): Promise<void> {
+  // If user already has an active app session cookie, keep it!
+  if (req.cookies?.rsnm_session) return;
+
+  const syntheticEmail = `${provider}_${providerId}@oauth.notenmanager.local`;
+  let existing = db.prepare('SELECT id FROM users WHERE email = ?').get(syntheticEmail) as
+    | { id: number }
+    | undefined;
+
+  let appUserId: number;
+  if (existing) {
+    appUserId = existing.id;
+  } else {
+    const randomHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+    const info = db
+      .prepare(
+        `INSERT INTO users (email, password_hash, name, school_class, school_year, school_type, grading_scale, branch)
+         VALUES (?, ?, ?, '', '2026/2027', 'realschule', '1-6', 'I')`
+      )
+      .run(syntheticEmail, randomHash, displayName.slice(0, 80) || 'Schüler');
+    appUserId = Number(info.lastInsertRowid);
+
+    const defaults = buildBavarianDefaultSubjects({ school_type: 'realschule', branch: 'I' });
+    const insertSubj = db.prepare(
+      'INSERT INTO subjects (user_id, short_name, full_name, teacher, is_promotion_subject, weighting_mode) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    const tx = db.transaction(() => {
+      for (const s of defaults) {
+        insertSubj.run(appUserId, s.short_name, s.full_name, '', s.is_promotion_subject, s.weighting_mode || '2:1');
+      }
+    });
+    tx();
+  }
+
+  setAuthCookie(res, signToken(appUserId));
+}
+
 // Discord OAuth2
 oauthRouter.get('/discord', (req, res) => {
   const clientId = process.env.DISCORD_CLIENT_ID;
@@ -114,8 +161,10 @@ oauthRouter.get('/discord/callback', async (req, res) => {
       return;
     }
 
-    const userId = upsertOAuthUser('discord', userJson.id, userJson.global_name || userJson.username || 'Discord-Nutzer');
+    const displayName = userJson.global_name || userJson.username || 'Discord-Nutzer';
+    const userId = upsertOAuthUser('discord', userJson.id, displayName);
     setOAuthCookie(res, userId);
+    await ensureAppSessionForOAuth(req, res, 'discord', userJson.id, displayName);
     res.redirect('/?sync_connected=discord');
   } catch {
     res.redirect('/?sync_error=discord_failed');
@@ -173,8 +222,10 @@ oauthRouter.get('/google/callback', async (req, res) => {
       return;
     }
 
-    const userId = upsertOAuthUser('google', userJson.sub, userJson.name || 'Google-Nutzer');
+    const displayName = userJson.name || 'Google-Nutzer';
+    const userId = upsertOAuthUser('google', userJson.sub, displayName);
     setOAuthCookie(res, userId);
+    await ensureAppSessionForOAuth(req, res, 'google', userJson.sub, displayName);
     res.redirect('/?sync_connected=google');
   } catch {
     res.redirect('/?sync_error=google_failed');

@@ -280,6 +280,55 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
               {loading ? 'Bitte warten...' : mode === 'login' ? 'Einloggen' : 'Account & Fächer erstellen'}
             </button>
           </form>
+
+          <div
+            style={{
+              marginTop: 14,
+              paddingTop: 12,
+              borderTop: '1px solid var(--border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', textTransform: 'uppercase' }}>
+              Oder direkt anmelden mit
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <a
+                href="/auth/discord"
+                style={{
+                  flex: 1,
+                  textAlign: 'center',
+                  padding: '7px 10px',
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--surface-alt)',
+                  color: 'var(--text)',
+                  fontWeight: 600,
+                  fontSize: 12.5,
+                }}
+              >
+                Discord
+              </a>
+              <a
+                href="/auth/google"
+                style={{
+                  flex: 1,
+                  textAlign: 'center',
+                  padding: '7px 10px',
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--surface-alt)',
+                  color: 'var(--text)',
+                  fontWeight: 600,
+                  fontSize: 12.5,
+                }}
+              >
+                Google
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </div>
