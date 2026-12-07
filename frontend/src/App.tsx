@@ -326,8 +326,21 @@ export const App: React.FC = () => {
 
   if (!authChecked) {
     return (
-      <div className="auth-wrapper">
-        <div className="num">Initialisiere Bayerischen Notenmanager...</div>
+      <div className="splash-screen">
+        <div className="splash-logo-ring">
+          <img src="/logo.png" alt="Bayern Notenmanager" />
+        </div>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--primary)' }}>
+            Bayern Notenmanager
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+            Noten & Kalender werden geladen...
+          </div>
+        </div>
+        <div className="splash-bar">
+          <div className="splash-bar-fill" />
+        </div>
       </div>
     );
   }
