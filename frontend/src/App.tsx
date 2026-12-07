@@ -182,8 +182,40 @@ export const App: React.FC = () => {
   };
 
   const handleSeedDefaults = async () => {
-    await api('/subjects/seed-defaults', { method: 'POST' });
+    await api('/subjects/seed-defaults', {
+      method: 'POST',
+      body: JSON.stringify({
+        school_type: activeProfile.schoolType,
+        branch: activeProfile.branch || 'I',
+      }),
+    });
     await loadData();
+  };
+
+  const handleExportCsv = () => {
+    const header = ['Kuerzel', 'Fach', 'Vorrueckung', 'Gewichtung', 'Noten', 'Schnitt', 'Zeugnisnote'];
+    const rows = subjects.map((s) => {
+      const subGrades = effectiveGrades.filter((g) => g.subject_id === s.id);
+      const avg = calcWeightedSubjectAverage(subGrades, s.weighting_mode || '2:1');
+      const gStr = subGrades.map((g) => `${g.value}(${getGradeShortLabel(g.type)}x${g.weight})`).join(' ');
+      return [
+        s.short_name,
+        `"${s.full_name}"`,
+        s.is_promotion_subject ? 'X' : '',
+        s.weighting_mode || '2:1',
+        `"${gStr}"`,
+        formatAvg(avg),
+        getRoundedDisplay(avg, scale),
+      ].join(';');
+    });
+    const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `noten-${activeProfile.schoolType}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleLogout = async () => {
@@ -362,6 +394,11 @@ export const App: React.FC = () => {
       <header className="topbar" data-tour="topbar">
         <div className="brand">
           <span>Bayern Notenmanager</span>
+          {user.is_admin && (
+            <span className="topbar-btn active" style={{ fontSize: 10.5, padding: '2px 6px' }}>
+              ADMIN / DEV
+            </span>
+          )}
           <button
             type="button"
             className="topbar-btn"
@@ -622,6 +659,9 @@ export const App: React.FC = () => {
               <button type="button" className="btn-sm" onClick={() => setScannerModalOpen(true)}>
                 <FileScan size={13} /> Zeugnis-Scanner
               </button>
+              <button type="button" className="btn-sm" onClick={handleExportCsv} disabled={subjects.length === 0}>
+                CSV
+              </button>
               <button type="button" className="btn-sm" onClick={handleSeedDefaults}>
                 Standardfächer
               </button>
@@ -716,6 +756,21 @@ export const App: React.FC = () => {
                     const kippe = getKippeInfo(avg, scale);
                     const roundedStr = getRoundedDisplay(avg, scale);
                     const colorClass = avg !== null ? getScaleColorClass(avg, scale) : '';
+                    const latestGrade = subGrades[0];
+                    const trend =
+                      avg !== null && subGrades.length >= 2 && latestGrade
+                        ? scale === '0-15'
+                          ? latestGrade.value > avg + 0.5
+                            ? { symbol: '↗', cls: 'text-good', tip: 'Aufwärtstrend' }
+                            : latestGrade.value < avg - 0.5
+                            ? { symbol: '↘', cls: 'text-bad', tip: 'Abwärtstrend' }
+                            : { symbol: '→', cls: '', tip: 'Stabil' }
+                          : latestGrade.value < avg - 0.3
+                          ? { symbol: '↗', cls: 'text-good', tip: 'Verbessert' }
+                          : latestGrade.value > avg + 0.3
+                          ? { symbol: '↘', cls: 'text-bad', tip: 'Verschlechtert' }
+                          : { symbol: '→', cls: '', tip: 'Stabil' }
+                        : null;
 
                     return (
                       <React.Fragment key={s.id}>
@@ -811,8 +866,17 @@ export const App: React.FC = () => {
                             </div>
                           </td>
 
-                          {/* Exakter Schnitt + KIPPT */}
+                          {/* Exakter Schnitt + Trend + KIPPT */}
                           <td className={`num ${colorClass}`} style={{ textAlign: 'right', fontWeight: 700 }}>
+                            {trend && (
+                              <span
+                                className={trend.cls}
+                                title={trend.tip}
+                                style={{ marginRight: 4, fontSize: 12 }}
+                              >
+                                {trend.symbol}
+                              </span>
+                            )}
                             {formatAvg(avg)}
                             {kippe.isKippe && (
                               <span className="kippe-tag" title={kippe.hint}>
@@ -922,7 +986,7 @@ export const App: React.FC = () => {
         </section>
       </main>
 
-      <FeedbackFooter />
+      <FeedbackFooter isAdmin={Boolean(user.is_admin)} />
 
       {/* Modals */}
       <OnboardingTour

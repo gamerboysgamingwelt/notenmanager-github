@@ -125,11 +125,34 @@ export function initDatabase(): void {
       category TEXT NOT NULL CHECK(category IN ('Vorschlag', 'Bug-Report')),
       title TEXT NOT NULL,
       description TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'Neu' CHECK(status IN ('Neu', 'Geplant', 'Umgesetzt')),
+      status TEXT NOT NULL DEFAULT 'Neu',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
     );
   `);
+
+  // Migrate legacy feedback table if it has the old restrictive CHECK constraint on status
+  const fbSql = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='feedback'")
+    .get() as { sql?: string } | undefined;
+  if (fbSql?.sql && fbSql.sql.includes("CHECK(status IN ('Neu', 'Geplant', 'Umgesetzt'))")) {
+    db.exec(`
+      CREATE TABLE feedback_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        author_name TEXT NOT NULL DEFAULT 'Anonym',
+        category TEXT NOT NULL CHECK(category IN ('Vorschlag', 'Bug-Report')),
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Neu',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+      );
+      INSERT INTO feedback_new SELECT * FROM feedback;
+      DROP TABLE feedback;
+      ALTER TABLE feedback_new RENAME TO feedback;
+    `);
+  }
 
   // Migrate legacy sent_notifications table (which had event_id + ON DELETE CASCADE)
   const sentCols = db.prepare('PRAGMA table_info(sent_notifications)').all() as Array<{ name: string }>;

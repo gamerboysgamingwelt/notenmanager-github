@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/database';
-import { AuthRequest, optionalAuth } from '../middleware/auth';
+import { AuthRequest, isAdminEmail, optionalAuth, requireAuth } from '../middleware/auth';
 
 const router = Router();
 
@@ -71,6 +71,42 @@ router.post('/', optionalAuth, async (req: AuthRequest, res) => {
   }
 
   res.status(201).json({ item });
+});
+
+const statusSchema = z.object({
+  status: z.enum(['Neu', 'In Arbeit', 'Geplant', 'Gefixt', 'Umgesetzt', 'Abgelehnt']),
+});
+
+router.patch('/:id/status', requireAuth, (req: AuthRequest, res) => {
+  if (!isAdminEmail(req.user?.email)) {
+    res.status(403).json({ error: 'Nur für Admin/Dev erlaubt' });
+    return;
+  }
+  const id = Number(req.params.id);
+  const parsed = statusSchema.safeParse(req.body);
+  if (!parsed.success || Number.isNaN(id)) {
+    res.status(400).json({ error: 'Ungültiger Status' });
+    return;
+  }
+  const result = db.prepare('UPDATE feedback SET status = ? WHERE id = ?').run(parsed.data.status, id);
+  if (result.changes === 0) {
+    res.status(404).json({ error: 'Eintrag nicht gefunden' });
+    return;
+  }
+  const item = db
+    .prepare('SELECT id, author_name, category, title, description, status, created_at FROM feedback WHERE id = ?')
+    .get(id);
+  res.json({ item });
+});
+
+router.delete('/:id', requireAuth, (req: AuthRequest, res) => {
+  if (!isAdminEmail(req.user?.email)) {
+    res.status(403).json({ error: 'Nur für Admin/Dev erlaubt' });
+    return;
+  }
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM feedback WHERE id = ?').run(id);
+  res.json({ ok: true });
 });
 
 export default router;

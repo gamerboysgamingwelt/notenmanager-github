@@ -181,12 +181,13 @@ router.post('/bulk-import', requireAuth, (req: AuthRequest, res) => {
 
 router.post('/seed-defaults', requireAuth, (req: AuthRequest, res) => {
   const userId = req.user!.id;
-  const branch = ['I', 'II', 'IIIa', 'IIIb'].includes(req.body?.branch) ? req.body.branch : 'I';
+  const school_type = typeof req.body?.school_type === 'string' ? req.body.school_type : req.user!.school_type || 'realschule';
+  const branch = typeof req.body?.branch === 'string' ? req.body.branch : req.user!.branch || 'I';
   const branch3b = ['We', 'EG', 'Ku', 'Soz'].includes(req.body?.branch3b) ? req.body.branch3b : 'We';
   const religion = ['K', 'Ev', 'Eth'].includes(req.body?.religion) ? req.body.religion : 'K';
   const sport = ['Sm', 'Sw'].includes(req.body?.sport) ? req.body.sport : 'Sm';
 
-  const defaults = buildBavarianDefaultSubjects({ branch, branch3b, religion, sport });
+  const defaults = buildBavarianDefaultSubjects({ school_type, branch, branch3b, religion, sport });
 
   const findSubj = db.prepare(
     'SELECT id FROM subjects WHERE user_id = ? AND lower(short_name) = lower(?)'

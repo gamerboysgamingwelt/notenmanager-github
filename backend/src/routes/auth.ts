@@ -20,7 +20,21 @@ const registerSchema = z.object({
   name: z.string().min(1, 'Name ist erforderlich').max(80),
   school_class: z.string().max(20).optional().default(''),
   school_year: z.string().max(20).optional().default('2026/2027'),
-  branch: z.enum(['I', 'II', 'IIIa', 'IIIb']).optional().default('I'),
+  school_type: z
+    .enum([
+      'realschule',
+      'gymnasium_mittel',
+      'gymnasium_ober',
+      'fos_bos',
+      'mittelschule',
+      'grundschule',
+      'berufsschule',
+      'custom',
+    ])
+    .optional()
+    .default('realschule'),
+  grading_scale: z.enum(['1-6', '0-15']).optional().default('1-6'),
+  branch: z.string().max(40).optional().default('I'),
   branch3b: z.enum(['We', 'EG', 'Ku', 'Soz']).optional().default('We'),
   religion: z.enum(['K', 'Ev', 'Eth']).optional().default('K'),
   sport: z.enum(['Sm', 'Sw']).optional().default('Sm'),
@@ -47,8 +61,19 @@ router.post('/register', async (req, res) => {
     return;
   }
 
-  const { email, password, name, school_class, school_year, branch, branch3b, religion, sport } =
-    parsed.data;
+  const {
+    email,
+    password,
+    name,
+    school_class,
+    school_year,
+    school_type,
+    grading_scale,
+    branch,
+    branch3b,
+    religion,
+    sport,
+  } = parsed.data;
   const normalizedEmail = email.trim().toLowerCase();
 
   const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
@@ -60,22 +85,44 @@ router.post('/register', async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 12);
   const info = db
     .prepare(
-      `INSERT INTO users (email, password_hash, name, school_class, school_year)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO users (email, password_hash, name, school_class, school_year, school_type, grading_scale, branch)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(normalizedEmail, passwordHash, name.trim(), school_class.trim(), school_year.trim());
+    .run(
+      normalizedEmail,
+      passwordHash,
+      name.trim(),
+      school_class.trim(),
+      school_year.trim(),
+      school_type,
+      grading_scale,
+      branch
+    );
 
   const userId = Number(info.lastInsertRowid);
 
-  // Standardfächer für die bayerische Realschule (passend zu Zweig, Religion/Ethik & Sport)
-  const defaultSubjects = buildBavarianDefaultSubjects({ branch, branch3b, religion, sport });
+  // Standardfächer passend zur gewählten bayerischen Schulart anlegen
+  const defaultSubjects = buildBavarianDefaultSubjects({
+    school_type,
+    branch,
+    branch3b,
+    religion,
+    sport,
+  });
 
   const insertDefaultSubj = db.prepare(
-    'INSERT INTO subjects (user_id, short_name, full_name, teacher, is_promotion_subject) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO subjects (user_id, short_name, full_name, teacher, is_promotion_subject, weighting_mode) VALUES (?, ?, ?, ?, ?, ?)'
   );
   const seedTx = db.transaction(() => {
     for (const s of defaultSubjects) {
-      insertDefaultSubj.run(userId, s.short_name, s.full_name, '', s.is_promotion_subject);
+      insertDefaultSubj.run(
+        userId,
+        s.short_name,
+        s.full_name,
+        '',
+        s.is_promotion_subject,
+        s.weighting_mode || '2:1'
+      );
     }
   });
   seedTx();
@@ -192,6 +239,13 @@ router.post('/share-token', requireAuth, (req: AuthRequest, res) => {
 
 router.delete('/share-token', requireAuth, (req: AuthRequest, res) => {
   db.prepare('UPDATE users SET share_token = NULL WHERE id = ?').run(req.user!.id);
+  res.json({ ok: true });
+});
+
+// DSGVO Art. 17: Recht auf Löschung (Account + alle Daten unwiderruflich löschen)
+router.delete('/account', requireAuth, (req: AuthRequest, res) => {
+  db.prepare('DELETE FROM users WHERE id = ?').run(req.user!.id);
+  clearAuthCookie(res);
   res.json({ ok: true });
 });
 

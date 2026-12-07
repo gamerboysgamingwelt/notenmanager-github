@@ -2,6 +2,12 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { db } from '../db/database';
 
+export const ADMIN_EMAIL = 'marc.tafelmeier@web.de';
+
+export function isAdminEmail(email?: string | null): boolean {
+  return Boolean(email && email.trim().toLowerCase() === ADMIN_EMAIL);
+}
+
 export interface AuthUser {
   id: number;
   email: string;
@@ -15,6 +21,7 @@ export interface AuthUser {
   notify_3d: number;
   notify_1d: number;
   notify_day_of: number;
+  is_admin?: boolean;
 }
 
 export interface AuthRequest extends Request {
@@ -65,7 +72,7 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
       return;
     }
 
-    req.user = user;
+    req.user = { ...user, is_admin: isAdminEmail(user.email) };
     next();
   } catch {
     clearAuthCookie(res);
@@ -87,7 +94,7 @@ export function optionalAuth(req: AuthRequest, _res: Response, next: NextFunctio
          FROM users WHERE id = ?`
       )
       .get(payload.userId) as AuthUser | undefined;
-    if (user) req.user = user;
+    if (user) req.user = { ...user, is_admin: isAdminEmail(user.email) };
   } catch {
     // ignore invalid token for optional auth
   }

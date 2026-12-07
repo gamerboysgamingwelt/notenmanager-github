@@ -42,6 +42,7 @@ export interface User {
   notify_3d: number;
   notify_1d: number;
   notify_day_of: number;
+  is_admin?: boolean;
 }
 
 export interface Subject {
@@ -103,7 +104,7 @@ export interface FeedbackItem {
   category: 'Vorschlag' | 'Bug-Report';
   title: string;
   description: string;
-  status: 'Neu' | 'Geplant' | 'Umgesetzt';
+  status: 'Neu' | 'In Arbeit' | 'Geplant' | 'Gefixt' | 'Umgesetzt' | 'Abgelehnt';
   created_at: string;
 }
 

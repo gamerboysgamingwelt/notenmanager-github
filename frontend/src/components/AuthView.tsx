@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../lib/api';
-import { User } from '../types';
+import { loadProfiles, saveProfiles, SCHOOL_TYPES } from '../lib/schoolSystems';
+import { GradingScale, SchoolProfile, SchoolTypeId, User } from '../types';
 
 interface Props {
   onAuth: (user: User) => void;
@@ -13,12 +14,23 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
   const [name, setName] = useState('');
   const [schoolClass, setSchoolClass] = useState('');
   const [schoolYear, setSchoolYear] = useState('2026/2027');
-  const [branch, setBranch] = useState<'I' | 'II' | 'IIIa' | 'IIIb'>('I');
+  const [schoolType, setSchoolType] = useState<SchoolTypeId>('realschule');
+  const [gradingScale, setGradingScale] = useState<GradingScale>('1-6');
+  const [branch, setBranch] = useState<string>('I');
   const [branch3b, setBranch3b] = useState<'We' | 'EG' | 'Ku' | 'Soz'>('We');
   const [religion, setReligion] = useState<'K' | 'Ev' | 'Eth'>('K');
   const [sport, setSport] = useState<'Sm' | 'Sw'>('Sm');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const selectedCfg = SCHOOL_TYPES[schoolType];
+
+  const handleSchoolTypeChange = (next: SchoolTypeId) => {
+    setSchoolType(next);
+    const cfg = SCHOOL_TYPES[next];
+    setGradingScale(cfg.defaultScale);
+    setBranch(next === 'realschule' ? 'I' : cfg.branches[0] || '');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,6 +44,10 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
         });
         onAuth(res.user);
       } else {
+        const effectiveScale: GradingScale = selectedCfg.allowScaleChoice
+          ? gradingScale
+          : selectedCfg.defaultScale;
+
         const res = await api<{ user: User }>('/auth/register', {
           method: 'POST',
           body: JSON.stringify({
@@ -40,12 +56,27 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
             name,
             school_class: schoolClass,
             school_year: schoolYear,
+            school_type: schoolType,
+            grading_scale: effectiveScale,
             branch,
             branch3b,
             religion,
             sport,
           }),
         });
+
+        // Automatically activate matching school profile in localStorage
+        const { profiles } = loadProfiles();
+        const newProf: SchoolProfile = {
+          id: `prof-${schoolType}-${Date.now()}`,
+          label: `${selectedCfg.shortName}${branch ? ` (${branch})` : ''}`,
+          schoolType,
+          gradingScale: effectiveScale,
+          branch,
+          examMode: false,
+        };
+        saveProfiles([newProf, ...profiles.filter((p) => p.id !== 'realschule-default')], newProf.id);
+
         onAuth(res.user);
       }
     } catch (err: unknown) {
@@ -107,38 +138,65 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
                     placeholder="z. B. Max Mustermann"
                   />
                 </div>
+
+                <div className="form-field">
+                  <label className="form-label">Bayerische Schulart</label>
+                  <select
+                    value={schoolType}
+                    onChange={(e) => handleSchoolTypeChange(e.target.value as SchoolTypeId)}
+                  >
+                    {Object.values(SCHOOL_TYPES).map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.defaultScale === '0-15' ? '0–15 Pkt.' : 'Noten 1–6'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="form-grid">
                   <div className="form-field">
-                    <label className="form-label">Klasse</label>
+                    <label className="form-label">Klasse / Stufe</label>
                     <input
                       value={schoolClass}
                       onChange={(e) => setSchoolClass(e.target.value)}
-                      placeholder="z. B. 9a"
+                      placeholder={schoolType === 'gymnasium_ober' ? 'z. B. Q12' : 'z. B. 9a'}
                     />
                   </div>
                   <div className="form-field">
                     <label className="form-label">Schuljahr</label>
                     <input
-                      className="mono"
+                      className="num"
                       value={schoolYear}
                       onChange={(e) => setSchoolYear(e.target.value)}
                       placeholder="2026/2027"
                     />
                   </div>
                 </div>
+
                 <div className="form-grid">
-                  <div className="form-field">
-                    <label className="form-label">Zweig (WPFG)</label>
-                    <select
-                      value={branch}
-                      onChange={(e) => setBranch(e.target.value as 'I' | 'II' | 'IIIa' | 'IIIb')}
-                    >
-                      <option value="I">Zweig I (Ph / We)</option>
-                      <option value="II">Zweig II (BwR / WR)</option>
-                      <option value="IIIa">Zweig IIIa (Französisch)</option>
-                      <option value="IIIb">Zweig IIIb (We / EG / Ku / Soz)</option>
-                    </select>
-                  </div>
+                  {schoolType === 'realschule' ? (
+                    <div className="form-field">
+                      <label className="form-label">Zweig (WPFG)</label>
+                      <select value={branch} onChange={(e) => setBranch(e.target.value)}>
+                        <option value="I">Zweig I (Ph / We)</option>
+                        <option value="II">Zweig II (BwR / WR)</option>
+                        <option value="IIIa">Zweig IIIa (Französisch)</option>
+                        <option value="IIIb">Zweig IIIb (We / EG / Ku / Soz)</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <div className="form-field">
+                      <label className="form-label">Zweig / Fachrichtung</label>
+                      <select value={branch} onChange={(e) => setBranch(e.target.value)}>
+                        {selectedCfg.branches.map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <div className="form-field">
                     <label className="form-label">Religion / Ethik</label>
                     <select
@@ -151,18 +209,16 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
                     </select>
                   </div>
                 </div>
+
                 <div className="form-grid">
                   <div className="form-field">
                     <label className="form-label">Sport</label>
-                    <select
-                      value={sport}
-                      onChange={(e) => setSport(e.target.value as 'Sm' | 'Sw')}
-                    >
+                    <select value={sport} onChange={(e) => setSport(e.target.value as 'Sm' | 'Sw')}>
                       <option value="Sm">Sm – Sport (männlich)</option>
                       <option value="Sw">Sw – Sport (weiblich)</option>
                     </select>
                   </div>
-                  {branch === 'IIIb' && (
+                  {schoolType === 'realschule' && branch === 'IIIb' && (
                     <div className="form-field">
                       <label className="form-label">Zweig IIIb Profilfach</label>
                       <select
@@ -173,6 +229,18 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
                         <option value="EG">EG – Ernährung & Gesundheit</option>
                         <option value="Ku">Ku – Kunst</option>
                         <option value="Soz">Soz – Sozialwesen</option>
+                      </select>
+                    </div>
+                  )}
+                  {selectedCfg.allowScaleChoice && (
+                    <div className="form-field">
+                      <label className="form-label">Notensystem</label>
+                      <select
+                        value={gradingScale}
+                        onChange={(e) => setGradingScale(e.target.value as GradingScale)}
+                      >
+                        <option value="1-6">Noten 1–6</option>
+                        <option value="0-15">0–15 Notenpunkte</option>
                       </select>
                     </div>
                   )}
@@ -204,7 +272,7 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
             </div>
 
             <button type="submit" className="btn-primary" disabled={loading} style={{ marginTop: 6 }}>
-              {loading ? 'Bitte warten...' : mode === 'login' ? 'Einloggen' : 'Account erstellen'}
+              {loading ? 'Bitte warten...' : mode === 'login' ? 'Einloggen' : 'Account & Fächer erstellen'}
             </button>
           </form>
         </div>

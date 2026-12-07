@@ -277,7 +277,18 @@ export const SettingsModal: React.FC<Props> = ({
                   <input className="mono" value={schoolYear} onChange={(e) => setSchoolYear(e.target.value)} />
                 </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                <button
+                  type="button"
+                  className="btn-danger btn-sm"
+                  onClick={async () => {
+                    if (!confirm('Account und ALLE gespeicherten Fächer, Noten und Kalender-Links unwiderruflich löschen (DSGVO Art. 17)?')) return;
+                    await api('/auth/account', { method: 'DELETE' });
+                    window.location.reload();
+                  }}
+                >
+                  <Trash2 size={12} /> Account & Daten löschen (DSGVO)
+                </button>
                 <button type="submit" className="btn-primary">
                   Profil speichern
                 </button>
