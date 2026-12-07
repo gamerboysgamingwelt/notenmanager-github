@@ -5,9 +5,16 @@ export const GRADE_TYPES: Array<{ type: GradeType; defaultWeight: number; short:
   { type: 'Kurzarbeit', defaultWeight: 1, short: 'KA' },
   { type: 'Stegreifaufgabe (Ex)', defaultWeight: 1, short: 'EX' },
   { type: 'Abfrage / Mündlich', defaultWeight: 1, short: 'MÜ' },
+  { type: 'Speaking Test', defaultWeight: 1, short: 'SPK' },
+  { type: 'Vokabeltest', defaultWeight: 1, short: 'VOK' },
+  { type: 'Hörverstehen', defaultWeight: 1, short: 'HÖR' },
+  { type: 'Diktat / Aufsatz', defaultWeight: 1, short: 'DIK' },
   { type: 'Referat', defaultWeight: 1, short: 'REF' },
+  { type: 'Projekt / Präsentation', defaultWeight: 1, short: 'PRJ' },
+  { type: 'Praktisches Werkstück', defaultWeight: 1, short: 'PRK' },
   { type: 'Hausaufgabe', defaultWeight: 1, short: 'HA' },
   { type: 'Mitarbeit / Praktisch', defaultWeight: 1, short: 'MP' },
+  { type: 'Abschlussprüfung', defaultWeight: 2, short: 'AP' },
 ];
 
 export const BAVARIAN_SUBJECT_PRESETS: Array<{

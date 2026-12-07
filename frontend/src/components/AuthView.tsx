@@ -183,10 +183,10 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
                     <div className="form-field">
                       <label className="form-label">Zweig (WPFG)</label>
                       <select value={branch} onChange={(e) => setBranch(e.target.value)}>
-                        <option value="I">Zweig I (Ph / We)</option>
+                        <option value="I">Zweig I (M / Ph / C / IT)</option>
                         <option value="II">Zweig II (BwR / WR)</option>
                         <option value="IIIa">Zweig IIIa (Französisch)</option>
-                        <option value="IIIb">Zweig IIIb (We / EG / Ku / Soz)</option>
+                        <option value="IIIb">Zweig IIIb (We / Ku / EG / Soz)</option>
                       </select>
                     </div>
                   ) : (

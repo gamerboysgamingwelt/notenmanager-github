@@ -1,11 +1,4 @@
-export type GradeType =
-  | 'Schulaufgabe'
-  | 'Kurzarbeit'
-  | 'Stegreifaufgabe (Ex)'
-  | 'Abfrage / Mündlich'
-  | 'Referat'
-  | 'Hausaufgabe'
-  | 'Mitarbeit / Praktisch';
+export type GradeType = string;
 
 export type SchoolTypeId =
   | 'realschule'

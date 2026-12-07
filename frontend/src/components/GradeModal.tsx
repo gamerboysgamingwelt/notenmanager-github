@@ -42,7 +42,9 @@ export const GradeModal: React.FC<Props> = ({
   const [value, setValue] = useState<string>(grade ? String(grade.value) : isPoints ? '10' : '2');
   const [tendency, setTendency] = useState<'' | '+' | '-'>(grade?.tendency || '');
   const [semester, setSemester] = useState<'1' | '2'>(grade?.semester || defaultSemester);
-  const [type, setType] = useState<GradeType>(initialType);
+  const isKnownType = GRADE_TYPES.some((t) => t.type === initialType);
+  const [type, setType] = useState<string>(isKnownType ? initialType : '__custom__');
+  const [customType, setCustomType] = useState<string>(isKnownType ? '' : initialType);
   const [weight, setWeight] = useState<string>(String(initialWeight));
   const [date, setDate] = useState<string>(
     grade?.date || defaultDate || new Date().toISOString().slice(0, 10)
@@ -74,13 +76,19 @@ export const GradeModal: React.FC<Props> = ({
       return;
     }
 
+    const finalType = type === '__custom__' ? customType.trim() : type;
+    if (!finalType) {
+      setError('Bitte gib eine Art für den Leistungsnachweis an.');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
         subject_id: subjectId,
         value: numVal,
         weight: numWeight,
-        type,
+        type: finalType,
         date,
         note,
         semester,
@@ -199,14 +207,25 @@ export const GradeModal: React.FC<Props> = ({
               </div>
 
               <div className="form-field">
-                <label className="form-label">Leistungsnachweis</label>
-                <select value={type} onChange={(e) => handleTypeChange(e.target.value as GradeType)}>
+                <label className="form-label">Leistungsnachweis / Test-Art</label>
+                <select value={type} onChange={(e) => handleTypeChange(e.target.value)}>
                   {GRADE_TYPES.map((t) => (
                     <option key={t.type} value={t.type}>
                       {t.type}
                     </option>
                   ))}
+                  <option value="__custom__">Eigene Art eingeben...</option>
                 </select>
+                {type === '__custom__' && (
+                  <input
+                    required
+                    maxLength={60}
+                    style={{ marginTop: 4 }}
+                    value={customType}
+                    onChange={(e) => setCustomType(e.target.value)}
+                    placeholder="z. B. Gruppenarbeit, Laborbericht, ..."
+                  />
+                )}
               </div>
 
               <div className="form-field">

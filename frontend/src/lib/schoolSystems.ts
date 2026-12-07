@@ -23,7 +23,7 @@ export const SCHOOL_TYPES: Record<SchoolTypeId, SchoolTypeConfig> = {
     defaultScale: '1-6',
     bigLabel: 'Schulaufgaben (2×)',
     smallLabel: 'Kleine LN (1×)',
-    branches: ['Zweig I (Ph/We)', 'Zweig II (BwR/WR)', 'Zweig IIIa (Französisch)', 'Zweig IIIb (We/EG/Ku/Soz)'],
+    branches: ['Zweig I (M / Ph / C / IT)', 'Zweig II (BwR / WR)', 'Zweig IIIa (Französisch)', 'Zweig IIIb (We / Ku / EG / Soz)'],
     examModeLabel: 'Abschlussprüfung (10. Kl.)',
     description: 'Noten 1–6, Wahlpflichtfächergruppen I–IIIb, 2:1-Gewichtung & RSO-Vorrückung.',
   },

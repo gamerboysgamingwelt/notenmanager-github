@@ -121,22 +121,27 @@ export function buildBavarianDefaultSubjects(opts: {
     ];
   }
 
-  // Default: Bayerische Realschule
+  // Default: Bayerische Realschule (offizielle RSO Wahlpflichtfächergruppen I, II, IIIa, IIIb)
+  const isZweig1 = branch === 'I' || branch.startsWith('Zweig I ');
+  const isZweig2 = branch === 'II' || branch.startsWith('Zweig II');
+  const isZweig3a = branch === 'IIIa' || branch.startsWith('Zweig IIIa');
+  const isZweig3b = branch === 'IIIb' || branch.startsWith('Zweig IIIb');
+
   const list: DefaultSubjectSpec[] = [
     religionMap[religion],
     { short_name: 'D', full_name: 'Deutsch', is_promotion_subject: 1, weighting_mode: '2:1' },
     { short_name: 'E', full_name: 'Englisch', is_promotion_subject: 1, weighting_mode: '2:1' },
     { short_name: 'M', full_name: 'Mathematik', is_promotion_subject: 1, weighting_mode: '2:1' },
-    { short_name: 'Ph', full_name: 'Physik', is_promotion_subject: 1, weighting_mode: branch === 'I' ? '2:1' : '1:1' },
+    { short_name: 'Ph', full_name: 'Physik', is_promotion_subject: 1, weighting_mode: isZweig1 ? '2:1' : '1:1' },
     { short_name: 'C', full_name: 'Chemie', is_promotion_subject: 1, weighting_mode: '1:1' },
     { short_name: 'B', full_name: 'Biologie', is_promotion_subject: 1, weighting_mode: '1:1' },
     { short_name: 'G', full_name: 'Geschichte', is_promotion_subject: 1, weighting_mode: '1:1' },
     { short_name: 'Ek', full_name: 'Geographie (Erdkunde)', is_promotion_subject: 1, weighting_mode: '1:1' },
     { short_name: 'PuG', full_name: 'Politik und Gesellschaft', is_promotion_subject: 1, weighting_mode: '1:1' },
-    { short_name: 'WR', full_name: 'Wirtschaft und Recht', is_promotion_subject: 1, weighting_mode: branch === 'II' ? '2:1' : '1:1' },
+    { short_name: 'WR', full_name: 'Wirtschaft und Recht', is_promotion_subject: 1, weighting_mode: '1:1' },
     { short_name: 'IT', full_name: 'Informationstechnologie', is_promotion_subject: 1, weighting_mode: '1:1' },
     { short_name: 'Mu', full_name: 'Musik', is_promotion_subject: 1, weighting_mode: '1:1' },
-    { short_name: 'Ku', full_name: 'Kunst', is_promotion_subject: 1, weighting_mode: '1:1' },
+    { short_name: 'Ku', full_name: 'Kunst', is_promotion_subject: 1, weighting_mode: isZweig3b && branch3b === 'Ku' ? '2:1' : '1:1' },
     {
       short_name: sport,
       full_name: sport === 'Sw' ? 'Sport (weiblich)' : 'Sport (männlich)',
@@ -145,18 +150,20 @@ export function buildBavarianDefaultSubjects(opts: {
     },
   ];
 
-  if (branch === 'I') {
-    list.push({ short_name: 'We', full_name: 'Werken / Technisches Zeichnen', is_promotion_subject: 1, weighting_mode: '1:1' });
-  } else if (branch === 'II') {
+  // Zweig I hat Ph (2:1) + verstärkt M/C/IT (kein Werken!)
+  if (isZweig2) {
     list.push({
       short_name: 'BwR',
       full_name: 'Betriebswirtschaftslehre / Rechnungswesen',
       is_promotion_subject: 1,
       weighting_mode: '2:1',
     });
-  } else if (branch === 'IIIa') {
-    list.push({ short_name: 'F', full_name: 'Französisch', is_promotion_subject: 1, weighting_mode: '2:1' });
-  } else if (branch === 'IIIb') {
+  } else if (isZweig3a) {
+    list.push(
+      { short_name: 'F', full_name: 'Französisch', is_promotion_subject: 1, weighting_mode: '2:1' },
+      { short_name: 'BwR', full_name: 'Betriebswirtschaftslehre / Rechnungswesen', is_promotion_subject: 1, weighting_mode: '1:1' }
+    );
+  } else if (isZweig3b) {
     if (branch3b === 'We') {
       list.push({ short_name: 'We', full_name: 'Werken', is_promotion_subject: 1, weighting_mode: '2:1' });
     } else if (branch3b === 'EG') {

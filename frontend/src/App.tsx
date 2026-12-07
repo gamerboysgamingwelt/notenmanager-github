@@ -95,6 +95,7 @@ export const App: React.FC = () => {
   const [qaValue, setQaValue] = useState<string>('');
   const [qaType, setQaType] = useState<GradeType>('Schulaufgabe');
   const [qaWeight, setQaWeight] = useState<string>('2');
+  const [qaNote, setQaNote] = useState<string>('');
   const [qaSaving, setQaSaving] = useState(false);
 
   // Modals & Tour
@@ -239,6 +240,7 @@ export const App: React.FC = () => {
     setQaValue(scale === '0-15' ? '10' : '2');
     setQaType('Schulaufgabe');
     setQaWeight('2');
+    setQaNote('');
   };
 
   const handleQuickAddSubmit = async (e: React.FormEvent, subjectId: number) => {
@@ -264,7 +266,7 @@ export const App: React.FC = () => {
           weight: numW,
           type: qaType,
           date: today,
-          note: 'Simulation',
+          note: qaNote.trim() || 'Simulation',
           semester: activeSem,
           isSim: true,
         },
@@ -283,7 +285,7 @@ export const App: React.FC = () => {
           weight: numW,
           type: qaType,
           date: today,
-          note: '',
+          note: qaNote.trim(),
           semester: activeSem,
         }),
       });
@@ -975,6 +977,12 @@ export const App: React.FC = () => {
                                   <option value="2">2× Gewicht</option>
                                   <option value="0.5">0,5× Gewicht</option>
                                 </select>
+                                <input
+                                  value={qaNote}
+                                  onChange={(e) => setQaNote(e.target.value)}
+                                  placeholder="Thema / Details (optional)"
+                                  style={{ flex: '1 1 160px' }}
+                                />
                                 <button type="submit" className="btn-sm btn-primary" disabled={qaSaving}>
                                   {qaSaving ? '...' : simMode ? 'Simulieren (Enter)' : 'Speichern (Enter)'}
                                 </button>

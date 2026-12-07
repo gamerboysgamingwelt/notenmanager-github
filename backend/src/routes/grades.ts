@@ -19,7 +19,7 @@ const gradeSchema = z.object({
   subject_id: z.number().int().positive(),
   value: z.number().min(0, 'Note/Punkte zwischen 0 und 15').max(15, 'Note/Punkte zwischen 0 und 15'),
   weight: z.number().min(0.25).max(10),
-  type: z.enum(GRADE_TYPES),
+  type: z.string().min(1, 'Art des Leistungsnachweises erforderlich').max(60),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format YYYY-MM-DD'),
   note: z.string().max(250).optional().default(''),
   semester: z.enum(['1', '2']).optional().default('1'),
