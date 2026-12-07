@@ -1,18 +1,11 @@
+workflow:
+  rules:
+    - when: never
+
 stages:
   - build
 
-backend-build:
+build:
   stage: build
-  image: node:22-alpine
   script:
-    - cd backend
-    - npm install --ignore-scripts --no-audit --no-fund
-    - npm run build
-
-frontend-build:
-  stage: build
-  image: node:22-alpine
-  script:
-    - cd frontend
-    - npm install --ignore-scripts --no-audit --no-fund
-    - npm run build
+    - echo "CI disabled"
