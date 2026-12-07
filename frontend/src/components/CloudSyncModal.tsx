@@ -139,7 +139,7 @@ export const CloudSyncModal: React.FC<Props> = ({
                     pointerEvents: syncStatus.providers.google ? 'auto' : 'none',
                   }}
                 >
-                  Mit Google verbinden {!syncStatus.providers.google && '(noch nicht konfiguriert)'}
+                  Mit Google verbinden {!syncStatus.providers.google && '(Coming soon)'}
                 </a>
               </div>
             </>

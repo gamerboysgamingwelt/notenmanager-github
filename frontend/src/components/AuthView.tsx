@@ -311,22 +311,18 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
               >
                 Discord
               </a>
-              <a
-                href="/auth/google"
+              <button
+                type="button"
+                disabled
                 style={{
                   flex: 1,
-                  textAlign: 'center',
                   padding: '7px 10px',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--surface-alt)',
-                  color: 'var(--text)',
                   fontWeight: 600,
                   fontSize: 12.5,
                 }}
               >
-                Google
-              </a>
+                Google (Coming soon)
+              </button>
             </div>
           </div>
         </div>
