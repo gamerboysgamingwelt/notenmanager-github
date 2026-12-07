@@ -9,7 +9,17 @@ interface Props {
 }
 
 export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>(() =>
+    window.location.pathname.toLowerCase().startsWith('/registrieren') ? 'register' : 'login'
+  );
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next);
+    setError('');
+    const targetPath = next === 'register' ? '/registrieren' : '/login';
+    if (window.location.pathname !== targetPath) {
+      window.history.replaceState({}, '', targetPath);
+    }
+  };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -21,7 +31,6 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
   const [branch3b, setBranch3b] = useState<'We' | 'EG' | 'Ku' | 'Soz'>('We');
   const [religion, setReligion] = useState<'K' | 'Ev' | 'Eth'>('K');
   const [sport, setSport] = useState<'Sm' | 'Sw'>('Sm');
-  const [storageChoice, setStorageChoice] = useState<'server' | 'local'>('server');
   const [dsgvoAccepted, setDsgvoAccepted] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -109,10 +118,7 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
               type="button"
               className={mode === 'login' ? 'btn-primary' : ''}
               style={{ flex: 1 }}
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
+              onClick={() => switchMode('login')}
             >
               Anmelden
             </button>
@@ -120,10 +126,7 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
               type="button"
               className={mode === 'register' ? 'btn-primary' : ''}
               style={{ flex: 1 }}
-              onClick={() => {
-                setMode('register');
-                setError('');
-              }}
+              onClick={() => switchMode('register')}
             >
               Registrieren
             </button>
@@ -281,52 +284,15 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
             </div>
 
             {mode === 'register' && (
-              <div
-                style={{
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: 10,
-                  background: 'var(--surface-alt)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
-              >
-                <div className="form-label">Wo sollen deine Noten gespeichert werden?</div>
-                <label className="checkbox-row" style={{ alignItems: 'flex-start' }}>
-                  <input
-                    type="radio"
-                    name="storageChoice"
-                    checked={storageChoice === 'server'}
-                    onChange={() => setStorageChoice('server')}
-                    style={{ marginTop: 2 }}
-                  />
-                  <span style={{ fontSize: 12 }}>
-                    <strong>Sicher auf dem Server (empfohlen)</strong> — geräteübergreifend auf Handy & PC, Passwort mit bcrypt gehasht, jederzeit per 1-Klick löschbar.
-                  </span>
-                </label>
-                <label className="checkbox-row" style={{ alignItems: 'flex-start' }}>
-                  <input
-                    type="radio"
-                    name="storageChoice"
-                    checked={storageChoice === 'local'}
-                    onChange={() => setStorageChoice('local')}
-                    style={{ marginTop: 2 }}
-                  />
-                  <span style={{ fontSize: 12 }}>
-                    <strong>Lokal im Browser-Cache</strong> — Backup jederzeit als JSON exportierbar (nur auf diesem Gerät).
-                  </span>
-                </label>
-                <label className="checkbox-row" style={{ marginTop: 4, fontSize: 11.5, color: 'var(--text-muted)' }}>
-                  <input
-                    type="checkbox"
-                    required
-                    checked={dsgvoAccepted}
-                    onChange={(e) => setDsgvoAccepted(e.target.checked)}
-                  />
-                  <span>Ich stimme der DSGVO-konformen Speicherung meiner Noten (ohne Tracking/Werbung) zu.</span>
-                </label>
-              </div>
+              <label className="checkbox-row" style={{ marginTop: 4, fontSize: 12, color: 'var(--text-muted)' }}>
+                <input
+                  type="checkbox"
+                  required
+                  checked={dsgvoAccepted}
+                  onChange={(e) => setDsgvoAccepted(e.target.checked)}
+                />
+                <span>Ich stimme der DSGVO-konformen Speicherung meiner Account- & Notendaten (ohne Tracking/Werbung) zu.</span>
+              </label>
             )}
 
             <button type="submit" className="btn-primary" disabled={loading} style={{ marginTop: 6 }}>
