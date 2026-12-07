@@ -11,19 +11,20 @@ const subjectSchema = z.object({
   full_name: z.string().min(1, 'Fachname erforderlich').max(80),
   teacher: z.string().max(80).optional().default(''),
   is_promotion_subject: z.boolean().optional().default(true),
+  weighting_mode: z.enum(['2:1', '1:1']).optional().default('2:1'),
 });
 
 router.get('/', requireAuth, (req: AuthRequest, res) => {
   const subjects = db
     .prepare(
-      `SELECT id, short_name, full_name, teacher, is_promotion_subject, created_at
+      `SELECT id, short_name, full_name, teacher, is_promotion_subject, weighting_mode, created_at
        FROM subjects WHERE user_id = ? ORDER BY is_promotion_subject DESC, short_name ASC`
     )
     .all(req.user!.id);
 
   const grades = db
     .prepare(
-      `SELECT id, subject_id, value, weight, type, date, note, calendar_event_uid, created_at
+      `SELECT id, subject_id, value, weight, type, date, note, semester, tendency, calendar_event_uid, created_at
        FROM grades WHERE user_id = ? ORDER BY date DESC, id DESC`
     )
     .all(req.user!.id);
@@ -38,16 +39,23 @@ router.post('/', requireAuth, (req: AuthRequest, res) => {
     return;
   }
 
-  const { short_name, full_name, teacher, is_promotion_subject } = parsed.data;
+  const { short_name, full_name, teacher, is_promotion_subject, weighting_mode } = parsed.data;
   const info = db
     .prepare(
-      `INSERT INTO subjects (user_id, short_name, full_name, teacher, is_promotion_subject)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO subjects (user_id, short_name, full_name, teacher, is_promotion_subject, weighting_mode)
+       VALUES (?, ?, ?, ?, ?, ?)`
     )
-    .run(req.user!.id, short_name.trim(), full_name.trim(), teacher.trim(), is_promotion_subject ? 1 : 0);
+    .run(
+      req.user!.id,
+      short_name.trim(),
+      full_name.trim(),
+      teacher.trim(),
+      is_promotion_subject ? 1 : 0,
+      weighting_mode
+    );
 
   const subject = db
-    .prepare('SELECT id, short_name, full_name, teacher, is_promotion_subject, created_at FROM subjects WHERE id = ?')
+    .prepare('SELECT id, short_name, full_name, teacher, is_promotion_subject, weighting_mode, created_at FROM subjects WHERE id = ?')
     .get(info.lastInsertRowid);
 
   res.status(201).json({ subject });
@@ -69,14 +77,22 @@ router.put('/:id', requireAuth, (req: AuthRequest, res) => {
     return;
   }
 
-  const { short_name, full_name, teacher, is_promotion_subject } = parsed.data;
+  const { short_name, full_name, teacher, is_promotion_subject, weighting_mode } = parsed.data;
   db.prepare(
-    `UPDATE subjects SET short_name = ?, full_name = ?, teacher = ?, is_promotion_subject = ?
+    `UPDATE subjects SET short_name = ?, full_name = ?, teacher = ?, is_promotion_subject = ?, weighting_mode = ?
      WHERE id = ? AND user_id = ?`
-  ).run(short_name.trim(), full_name.trim(), teacher.trim(), is_promotion_subject ? 1 : 0, id, req.user!.id);
+  ).run(
+    short_name.trim(),
+    full_name.trim(),
+    teacher.trim(),
+    is_promotion_subject ? 1 : 0,
+    weighting_mode,
+    id,
+    req.user!.id
+  );
 
   const subject = db
-    .prepare('SELECT id, short_name, full_name, teacher, is_promotion_subject, created_at FROM subjects WHERE id = ?')
+    .prepare('SELECT id, short_name, full_name, teacher, is_promotion_subject, weighting_mode, created_at FROM subjects WHERE id = ?')
     .get(id);
 
   res.json({ subject });
@@ -102,7 +118,7 @@ const bulkImportSchema = z.object({
       is_promotion_subject: z.boolean().default(true),
       grades: z.array(
         z.object({
-          value: z.number().min(1).max(6),
+          value: z.number().min(0).max(15),
           weight: z.number().min(0.25).max(10),
           type: z.string().min(1).max(50),
           date: z.string().min(4).max(20),

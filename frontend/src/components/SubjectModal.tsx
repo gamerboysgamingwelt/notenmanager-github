@@ -15,6 +15,9 @@ export const SubjectModal: React.FC<Props> = ({ subject, onClose, onSaved }) => 
   const [fullName, setFullName] = useState(subject?.full_name || '');
   const [teacher, setTeacher] = useState(subject?.teacher || '');
   const [isPromo, setIsPromo] = useState(subject ? Boolean(subject.is_promotion_subject) : true);
+  const [weightingMode, setWeightingMode] = useState<'2:1' | '1:1'>(
+    subject?.weighting_mode || '2:1'
+  );
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -36,6 +39,7 @@ export const SubjectModal: React.FC<Props> = ({ subject, onClose, onSaved }) => 
         full_name: fullName,
         teacher,
         is_promotion_subject: isPromo,
+        weighting_mode: weightingMode,
       };
       if (subject) {
         await api(`/subjects/${subject.id}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -130,6 +134,17 @@ export const SubjectModal: React.FC<Props> = ({ subject, onClose, onSaved }) => 
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="z. B. Mathematik"
                 />
+              </div>
+
+              <div className="form-field full">
+                <label className="form-label">Gewichtungsregel für dieses Fach</label>
+                <select
+                  value={weightingMode}
+                  onChange={(e) => setWeightingMode(e.target.value as '2:1' | '1:1')}
+                >
+                  <option value="2:1">Hat Schulaufgaben / Klausuren (2:1 Gewichtung)</option>
+                  <option value="1:1">Nur kleine Leistungsnachweise (alle 1-fach)</option>
+                </select>
               </div>
 
               <div className="form-field full">

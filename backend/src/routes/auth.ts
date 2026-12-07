@@ -35,6 +35,9 @@ const profileSchema = z.object({
   name: z.string().min(1).max(80),
   school_class: z.string().max(20),
   school_year: z.string().max(20),
+  school_type: z.string().max(40).optional(),
+  grading_scale: z.enum(['1-6', '0-15']).optional(),
+  branch: z.string().max(40).optional(),
 });
 
 router.post('/register', async (req, res) => {
@@ -152,16 +155,28 @@ router.put('/profile', requireAuth, (req: AuthRequest, res) => {
     return;
   }
 
-  db.prepare(`UPDATE users SET name = ?, school_class = ?, school_year = ? WHERE id = ?`).run(
+  db.prepare(
+    `UPDATE users SET
+      name = ?,
+      school_class = ?,
+      school_year = ?,
+      school_type = COALESCE(?, school_type),
+      grading_scale = COALESCE(?, grading_scale),
+      branch = COALESCE(?, branch)
+     WHERE id = ?`
+  ).run(
     parsed.data.name.trim(),
     parsed.data.school_class.trim(),
     parsed.data.school_year.trim(),
+    parsed.data.school_type ?? null,
+    parsed.data.grading_scale ?? null,
+    parsed.data.branch ?? null,
     req.user!.id
   );
 
   const user = db
     .prepare(
-      `SELECT id, email, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+      `SELECT id, email, name, school_class, school_year, school_type, grading_scale, branch, share_token, notify_3d, notify_1d, notify_day_of
        FROM users WHERE id = ?`
     )
     .get(req.user!.id);

@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { api } from '../lib/api';
 import { GRADE_TYPES } from '../lib/grades';
-import { Grade, GradeType, Subject } from '../types';
+import { Grade, GradeType, GradingScale, Subject } from '../types';
 
 interface Props {
   subjects: Subject[];
   grade: Grade | null;
+  scale?: GradingScale;
   defaultSubjectId?: number;
   defaultDate?: string;
   defaultNote?: string;
   defaultType?: GradeType;
+  defaultSemester?: '1' | '2';
   calendarEventUid?: string | null;
   onClose: () => void;
   onSaved: () => void;
@@ -19,14 +21,17 @@ interface Props {
 export const GradeModal: React.FC<Props> = ({
   subjects,
   grade,
+  scale = '1-6',
   defaultSubjectId,
   defaultDate,
   defaultNote,
   defaultType,
+  defaultSemester = '1',
   calendarEventUid,
   onClose,
   onSaved,
 }) => {
+  const isPoints = scale === '0-15';
   const initialType: GradeType = grade?.type || defaultType || 'Schulaufgabe';
   const initialWeight =
     grade?.weight ?? (GRADE_TYPES.find((t) => t.type === initialType)?.defaultWeight || 1);
@@ -34,7 +39,9 @@ export const GradeModal: React.FC<Props> = ({
   const [subjectId, setSubjectId] = useState<number>(
     grade?.subject_id || defaultSubjectId || subjects[0]?.id || 0
   );
-  const [value, setValue] = useState<string>(grade ? String(grade.value) : '2');
+  const [value, setValue] = useState<string>(grade ? String(grade.value) : isPoints ? '10' : '2');
+  const [tendency, setTendency] = useState<'' | '+' | '-'>(grade?.tendency || '');
+  const [semester, setSemester] = useState<'1' | '2'>(grade?.semester || defaultSemester);
   const [type, setType] = useState<GradeType>(initialType);
   const [weight, setWeight] = useState<string>(String(initialWeight));
   const [date, setDate] = useState<string>(
@@ -56,8 +63,10 @@ export const GradeModal: React.FC<Props> = ({
     const numVal = Number(value.replace(',', '.'));
     const numWeight = Number(weight.replace(',', '.'));
 
-    if (Number.isNaN(numVal) || numVal < 1 || numVal > 6) {
-      setError('Note muss zwischen 1 und 6 liegen.');
+    const minVal = isPoints ? 0 : 1;
+    const maxVal = isPoints ? 15 : 6;
+    if (Number.isNaN(numVal) || numVal < minVal || numVal > maxVal) {
+      setError(`Wert muss zwischen ${minVal} und ${maxVal} liegen.`);
       return;
     }
     if (Number.isNaN(numWeight) || numWeight <= 0) {
@@ -74,6 +83,8 @@ export const GradeModal: React.FC<Props> = ({
         type,
         date,
         note,
+        semester,
+        tendency: isPoints ? '' : tendency,
         calendar_event_uid: grade?.calendar_event_uid ?? calendarEventUid ?? null,
       };
       if (grade) {
@@ -132,31 +143,59 @@ export const GradeModal: React.FC<Props> = ({
               </div>
 
               <div className="form-field">
-                <label className="form-label">Note (1–6)</label>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <button
-                      type="button"
-                      key={n}
-                      className={`mono ${value === String(n) ? 'btn-primary' : ''}`}
-                      style={{ flex: 1, padding: '6px 0' }}
-                      onClick={() => setValue(String(n))}
+                <label className="form-label">{isPoints ? 'Notenpunkte (0–15)' : 'Note (1–6) & Tendenz'}</label>
+                {isPoints ? (
+                  <input
+                    className="num"
+                    type="number"
+                    min={0}
+                    max={15}
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                  />
+                ) : (
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    {[1, 2, 3, 4, 5, 6].map((n) => (
+                      <button
+                        type="button"
+                        key={n}
+                        className={`num ${value === String(n) ? 'btn-primary' : ''}`}
+                        style={{ flex: 1, padding: '6px 0' }}
+                        onClick={() => setValue(String(n))}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                    <select
+                      value={tendency}
+                      onChange={(e) => setTendency(e.target.value as '' | '+' | '-')}
+                      style={{ width: 52, padding: '4px' }}
+                      title="Tendenz (+ / -)"
                     >
-                      {n}
-                    </button>
-                  ))}
-                </div>
+                      <option value="">±</option>
+                      <option value="+">+</option>
+                      <option value="-">−</option>
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="form-field">
-                <label className="form-label">Datum</label>
-                <input
-                  type="date"
-                  className="mono"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                />
+                <label className="form-label">Datum & Halbjahr</label>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <input
+                    type="date"
+                    className="num"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    style={{ flex: 1 }}
+                  />
+                  <select value={semester} onChange={(e) => setSemester(e.target.value as '1' | '2')}>
+                    <option value="1">1. HJ</option>
+                    <option value="2">2. HJ</option>
+                  </select>
+                </div>
               </div>
 
               <div className="form-field">

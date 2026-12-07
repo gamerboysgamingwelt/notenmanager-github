@@ -148,4 +148,19 @@ export function initDatabase(): void {
       );
     `);
   }
+
+  // Safe additive migrations for all Bavarian school types, 0-15 points, semester & weighting modes
+  const ensureColumn = (table: string, col: string, def: string) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === col)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    }
+  };
+
+  ensureColumn('users', 'school_type', `TEXT NOT NULL DEFAULT 'realschule'`);
+  ensureColumn('users', 'grading_scale', `TEXT NOT NULL DEFAULT '1-6'`);
+  ensureColumn('users', 'branch', `TEXT NOT NULL DEFAULT 'I'`);
+  ensureColumn('subjects', 'weighting_mode', `TEXT NOT NULL DEFAULT '2:1'`);
+  ensureColumn('grades', 'semester', `TEXT NOT NULL DEFAULT '1'`);
+  ensureColumn('grades', 'tendency', `TEXT NOT NULL DEFAULT ''`);
 }

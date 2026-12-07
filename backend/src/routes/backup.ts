@@ -101,7 +101,7 @@ const importSchema = z.object({
     grades: z.array(
       z.object({
         subject_short_name: z.string().min(1).max(12),
-        value: z.number().min(1).max(6),
+        value: z.number().min(0).max(15),
         weight: z.number().min(0.25).max(10),
         type: z.enum(GRADE_TYPES),
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

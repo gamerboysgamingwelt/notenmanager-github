@@ -8,6 +8,9 @@ export interface AuthUser {
   name: string;
   school_class: string;
   school_year: string;
+  school_type: string;
+  grading_scale: string;
+  branch: string;
   share_token: string | null;
   notify_3d: number;
   notify_1d: number;
@@ -51,7 +54,7 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
     const payload = jwt.verify(token, JWT_SECRET) as { userId: number };
     const user = db
       .prepare(
-        `SELECT id, email, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+        `SELECT id, email, name, school_class, school_year, school_type, grading_scale, branch, share_token, notify_3d, notify_1d, notify_day_of
          FROM users WHERE id = ?`
       )
       .get(payload.userId) as AuthUser | undefined;
@@ -80,7 +83,7 @@ export function optionalAuth(req: AuthRequest, _res: Response, next: NextFunctio
     const payload = jwt.verify(token, JWT_SECRET) as { userId: number };
     const user = db
       .prepare(
-        `SELECT id, email, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+        `SELECT id, email, name, school_class, school_year, school_type, grading_scale, branch, share_token, notify_3d, notify_1d, notify_day_of
          FROM users WHERE id = ?`
       )
       .get(payload.userId) as AuthUser | undefined;

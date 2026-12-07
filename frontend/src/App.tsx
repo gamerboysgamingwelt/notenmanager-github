@@ -1,59 +1,104 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Bell,
   Calculator,
   Calendar,
+  ClipboardPaste,
+  Database,
   FileScan,
+  FlaskConical,
+  GraduationCap,
+  HelpCircle,
   LogOut,
-  Moon,
   Pencil,
   Plus,
+  Printer,
+  RefreshCw,
   Settings,
-  Share2,
-  Sun,
 } from 'lucide-react';
 import { api } from './lib/api';
+import { formatAvg, getGradeShortLabel, GRADE_TYPES } from './lib/grades';
 import {
-  calcOverallAverage,
-  calcSubjectAverage,
-  formatAvg,
-  getGradeColorClass,
-  getGradeShortLabel,
-} from './lib/grades';
-import { CalendarEvent, Grade, GradeType, Subject, User } from './types';
+  calcWeightedSubjectAverage,
+  evaluateRegulationStatus,
+  getKippeInfo,
+  getRoundedDisplay,
+  getScaleColorClass,
+  isBigGrade,
+  loadProfiles,
+  pointsToAbiGrade,
+  saveProfiles,
+  SCHOOL_TYPES,
+} from './lib/schoolSystems';
+import {
+  CalendarEvent,
+  Grade,
+  GradeType,
+  SchoolProfile,
+  SemesterFilter,
+  Subject,
+  User,
+} from './types';
 import { AuthView } from './components/AuthView';
 import { SubjectModal } from './components/SubjectModal';
 import { GradeModal } from './components/GradeModal';
-import { CalendarWidget } from './components/CalendarWidget';
 import { CalendarSettingsModal } from './components/CalendarSettingsModal';
 import { ScannerModal } from './components/ScannerModal';
 import { SettingsModal } from './components/SettingsModal';
 import { FeedbackFooter } from './components/FeedbackFooter';
 import { SimulatorModal } from './components/SimulatorModal';
 import { StatsModal } from './components/StatsModal';
+import { ProfileModal } from './components/ProfileModal';
+import { TextImportModal } from './components/TextImportModal';
+import { OnboardingTour } from './components/OnboardingTour';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
-  // Check if viewing a public share link (/share/:token)
+  // Public share link (/share/:token)
   const shareMatch = window.location.pathname.match(/^\/share\/([^/]+)$/);
   if (shareMatch) {
     return <SharePage token={shareMatch[1]} />;
   }
 
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    return (localStorage.getItem('rsnm_theme') as 'dark' | 'light') || 'dark';
-  });
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
+  // School Profiles (all Bavarian school types, backward-compatible localStorage)
+  const [{ profiles, activeId }, setProfileState] = useState(() => loadProfiles());
+  const activeProfile = useMemo(
+    () => profiles.find((p) => p.id === activeId) || profiles[0],
+    [profiles, activeId]
+  );
+  const schoolCfg = SCHOOL_TYPES[activeProfile.schoolType];
+  const scale = activeProfile.gradingScale;
+
+  // Data
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [grades, setGrades] = useState<Grade[]>([]);
+  const [simGrades, setSimGrades] = useState<Grade[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+
+  // UI Controls
+  const [semester, setSemester] = useState<SemesterFilter>('all');
+  const [simMode, setSimMode] = useState(false);
   const [onlyPromotion, setOnlyPromotion] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState<'all' | 'promo' | 'graded' | 'risk'>('all');
+  const [subjectSort, setSubjectSort] = useState<'default' | 'worst' | 'best' | 'az'>('default');
 
-  // Modals
+  // Inline Quick-Add state
+  const [quickAddSubjectId, setQuickAddSubjectId] = useState<number | null>(null);
+  const [qaValue, setQaValue] = useState<string>('');
+  const [qaType, setQaType] = useState<GradeType>('Schulaufgabe');
+  const [qaWeight, setQaWeight] = useState<string>('2');
+  const [qaSaving, setQaSaving] = useState(false);
+
+  // Modals & Tour
+  const [tourOpen, setTourOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [textImportOpen, setTextImportOpen] = useState(false);
   const [subjectModal, setSubjectModal] = useState<{ open: boolean; subject: Subject | null }>({
     open: false,
     subject: null,
@@ -73,18 +118,10 @@ export const App: React.FC = () => {
     open: false,
   });
   const [statsModalOpen, setStatsModalOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [subjectFilter, setSubjectFilter] = useState<'all' | 'promo' | 'graded' | 'risk'>('all');
-  const [subjectSort, setSubjectSort] = useState<'default' | 'worst' | 'best' | 'az'>('default');
   const [settingsModal, setSettingsModal] = useState<{
     open: boolean;
     tab: 'profile' | 'push' | 'backup' | 'share';
   }>({ open: false, tab: 'profile' });
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('rsnm_theme', theme);
-  }, [theme]);
 
   useEffect(() => {
     api<{ user: User }>('/auth/me')
@@ -107,8 +144,32 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (user) {
       loadData().catch(() => {});
+      if (!localStorage.getItem('notenmanager_tour_done')) {
+        setTimeout(() => setTourOpen(true), 450);
+      }
     }
   }, [user, loadData]);
+
+  const handleSaveProfiles = (nextProfiles: SchoolProfile[], nextActiveId: string) => {
+    saveProfiles(nextProfiles, nextActiveId);
+    setProfileState({ profiles: nextProfiles, activeId: nextActiveId });
+  };
+
+  const handleSelectProfile = (p: SchoolProfile) => {
+    if (user) {
+      api('/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: user.name,
+          school_class: user.school_class,
+          school_year: user.school_year,
+          school_type: p.schoolType,
+          grading_scale: p.gradingScale,
+          branch: p.branch || '',
+        }),
+      }).catch(() => {});
+    }
+  };
 
   const handleSync = async () => {
     setSyncing(true);
@@ -130,37 +191,106 @@ export const App: React.FC = () => {
     setUser(null);
     setSubjects([]);
     setGrades([]);
+    setSimGrades([]);
     setEvents([]);
   };
 
-  const handleQuickAddGradeFromEvent = (ev: CalendarEvent) => {
-    const matchedSubject = subjects.find(
-      (s) => s.short_name.toLowerCase() === ev.subject_hint.toLowerCase()
-    );
-    const titleLower = ev.title.toLowerCase();
-    const detectedType: GradeType = titleLower.includes('schulaufgabe')
-      ? 'Schulaufgabe'
-      : titleLower.includes('kurzarbeit')
-      ? 'Kurzarbeit'
-      : titleLower.includes('stegreif') || titleLower.includes('ex')
-      ? 'Stegreifaufgabe (Ex)'
-      : 'Schulaufgabe';
-
-    setGradeModal({
-      open: true,
-      grade: null,
-      defaultSubjectId: matchedSubject?.id || subjects[0]?.id,
-      defaultDate: ev.start_date.slice(0, 10),
-      defaultNote: ev.title,
-      defaultType: detectedType,
-      calendarEventUid: ev.uid,
-    });
+  const openQuickAdd = (subjectId: number) => {
+    if (quickAddSubjectId === subjectId) {
+      setQuickAddSubjectId(null);
+      return;
+    }
+    setQuickAddSubjectId(subjectId);
+    setQaValue(scale === '0-15' ? '10' : '2');
+    setQaType('Schulaufgabe');
+    setQaWeight('2');
   };
+
+  const handleQuickAddSubmit = async (e: React.FormEvent, subjectId: number) => {
+    e.preventDefault();
+    const numVal = Number(qaValue.replace(',', '.'));
+    const numW = Number(qaWeight.replace(',', '.'));
+    const minVal = scale === '0-15' ? 0 : 1;
+    const maxVal = scale === '0-15' ? 15 : 6;
+    if (Number.isNaN(numVal) || numVal < minVal || numVal > maxVal || Number.isNaN(numW) || numW <= 0) {
+      return;
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const activeSem: '1' | '2' = semester === '2' ? '2' : '1';
+
+    if (simMode) {
+      setSimGrades((prev) => [
+        ...prev,
+        {
+          id: -Date.now(),
+          subject_id: subjectId,
+          value: numVal,
+          weight: numW,
+          type: qaType,
+          date: today,
+          note: 'Simulation',
+          semester: activeSem,
+          isSim: true,
+        },
+      ]);
+      setQuickAddSubjectId(null);
+      return;
+    }
+
+    setQaSaving(true);
+    try {
+      await api('/grades', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject_id: subjectId,
+          value: numVal,
+          weight: numW,
+          type: qaType,
+          date: today,
+          note: '',
+          semester: activeSem,
+        }),
+      });
+      setQuickAddSubjectId(null);
+      await loadData();
+    } finally {
+      setQaSaving(false);
+    }
+  };
+
+  // Combine real + simulation grades and filter by semester
+  const effectiveGrades = useMemo(() => {
+    const all = simMode ? [...grades, ...simGrades] : grades;
+    if (semester === 'all') return all;
+    return all.filter((g) => (g.semester || '1') === semester);
+  }, [grades, simGrades, simMode, semester]);
+
+  // Deduplicated upcoming iCal events & exams
+  const { upcomingEvents, upcomingExams } = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const seen = new Set<string>();
+    const deduped: CalendarEvent[] = [];
+
+    for (const ev of events) {
+      if (new Date(ev.start_date) < today) continue;
+      const key = `${ev.start_date.slice(0, 10)}|${ev.title.trim().toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(ev);
+    }
+
+    return {
+      upcomingEvents: deduped.filter((e) => !e.is_exam).slice(0, 6),
+      upcomingExams: deduped.filter((e) => Boolean(e.is_exam)).slice(0, 6),
+    };
+  }, [events]);
 
   if (!authChecked) {
     return (
       <div className="auth-wrapper">
-        <div className="mono">Initialisiere Realschul-Notenmanager...</div>
+        <div className="num">Initialisiere Bayerischen Notenmanager...</div>
       </div>
     );
   }
@@ -169,38 +299,32 @@ export const App: React.FC = () => {
     return <AuthView onAuth={setUser} />;
   }
 
-  const overallAvg = calcOverallAverage(subjects, grades, onlyPromotion);
-  const upcomingExamsCount = events.filter(
-    (e) => Boolean(e.is_exam) && new Date(e.start_date) >= new Date(new Date().setHours(0, 0, 0, 0))
-  ).length;
-
-  // Vorrückungs-Check (Bayerische Realschule RSO § 30)
-  const promoRounded = subjects
-    .filter((s) => Boolean(s.is_promotion_subject))
-    .map((s) => {
-      const avg = calcSubjectAverage(grades.filter((g) => g.subject_id === s.id));
-      return avg !== null ? Math.min(6, Math.max(1, Math.round(avg))) : null;
-    })
+  // Overall average & regulation status
+  const targetSubjects = onlyPromotion
+    ? subjects.filter((s) => Boolean(s.is_promotion_subject))
+    : subjects;
+  const subAvgs = targetSubjects
+    .map((s) =>
+      calcWeightedSubjectAverage(
+        effectiveGrades.filter((g) => g.subject_id === s.id),
+        s.weighting_mode || '2:1'
+      )
+    )
     .filter((v): v is number => v !== null);
-  const fivesCount = promoRounded.filter((v) => v === 5).length;
-  const sixesCount = promoRounded.filter((v) => v === 6).length;
-  const promotionStatus =
-    promoRounded.length === 0
-      ? null
-      : sixesCount >= 1 || fivesCount >= 2
-      ? { level: 'error' as const, text: `VORRÜCKUNG GEFÄHRDET (${fivesCount}× Note 5, ${sixesCount}× Note 6 in Vorrückungsfächern)` }
-      : fivesCount === 1
-      ? { level: 'warn' as const, text: 'ACHTUNG: 1× Note 5 in einem Vorrückungsfach (noch versetzt, aber knapp)' }
-      : { level: 'success' as const, text: 'VORRÜCKUNG SICHER — keine 5 oder 6 in Vorrückungsfächern' };
+  const overallAvg = subAvgs.length > 0 ? subAvgs.reduce((a, b) => a + b, 0) / subAvgs.length : null;
+  const regStatus = evaluateRegulationStatus(activeProfile.schoolType, scale, subjects, effectiveGrades);
 
   // Filter & Sort subjects
   const visibleSubjects = subjects
     .filter((s) => {
       if (subjectFilter === 'promo' && !s.is_promotion_subject) return false;
-      const subGrades = grades.filter((g) => g.subject_id === s.id);
-      const avg = calcSubjectAverage(subGrades);
+      const subGrades = effectiveGrades.filter((g) => g.subject_id === s.id);
+      const avg = calcWeightedSubjectAverage(subGrades, s.weighting_mode || '2:1');
       if (subjectFilter === 'graded' && subGrades.length === 0) return false;
-      if (subjectFilter === 'risk' && (avg === null || avg < 4.5)) return false;
+      if (subjectFilter === 'risk') {
+        if (avg === null) return false;
+        if (scale === '0-15' ? avg >= 5 : avg < 4.5) return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
@@ -214,438 +338,617 @@ export const App: React.FC = () => {
     .sort((a, b) => {
       if (subjectSort === 'az') return a.full_name.localeCompare(b.full_name, 'de');
       if (subjectSort === 'worst' || subjectSort === 'best') {
-        const avgA = calcSubjectAverage(grades.filter((g) => g.subject_id === a.id));
-        const avgB = calcSubjectAverage(grades.filter((g) => g.subject_id === b.id));
+        const avgA = calcWeightedSubjectAverage(
+          effectiveGrades.filter((g) => g.subject_id === a.id),
+          a.weighting_mode || '2:1'
+        );
+        const avgB = calcWeightedSubjectAverage(
+          effectiveGrades.filter((g) => g.subject_id === b.id),
+          b.weighting_mode || '2:1'
+        );
         if (avgA === null && avgB === null) return 0;
         if (avgA === null) return 1;
         if (avgB === null) return -1;
-        return subjectSort === 'worst' ? avgB - avgA : avgA - avgB;
+        const isWorstFirst = subjectSort === 'worst';
+        if (scale === '0-15') return isWorstFirst ? avgA - avgB : avgB - avgA;
+        return isWorstFirst ? avgB - avgA : avgA - avgB;
       }
       return 0;
     });
 
   return (
     <div className="app-shell">
-      <header className="topbar">
+      {/* Straffe Top-Leiste in Bayerisch-Blau (#005a9e) */}
+      <header className="topbar" data-tour="topbar">
         <div className="brand">
-          <span className="status-dot" title="System online" />
-          <span>REALSCHUL-NOTENMANAGER</span>
-          <span className="brand-tag mono">{user.school_year}</span>
-          {user.school_class && <span className="badge mono">{user.school_class}</span>}
+          <span>Bayerischer Notenmanager</span>
+          <button
+            type="button"
+            className="topbar-btn"
+            onClick={() => setProfileModalOpen(true)}
+            title="Schulart & Profil wechseln"
+          >
+            <GraduationCap size={13} />
+            <span>{activeProfile.label}</span>
+          </button>
         </div>
 
         <div className="topbar-actions">
-          <button className="btn-sm" onClick={() => setSimulatorModal({ open: true })} disabled={subjects.length === 0}>
-            <Calculator size={13} />
-            <span>Rechner</span>
+          <div className="seg-group" title="Halbjahr umschalten">
+            {(
+              [
+                ['1', '1. HJ'],
+                ['2', '2. HJ'],
+                ['all', 'Gesamtjahr'],
+              ] as const
+            ).map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                className={semester === val ? 'active' : ''}
+                onClick={() => setSemester(val)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            data-tour="sim-toggle"
+            className={`topbar-btn ${simMode ? 'sim-active' : ''}`}
+            onClick={() => setSimMode((v) => !v)}
+            title="Simulations-Modus für Test-Noten"
+          >
+            <FlaskConical size={13} />
+            <span>{simMode ? `Simulation (${simGrades.length})` : 'Simulation'}</span>
           </button>
-          <button className="btn-sm" onClick={() => setStatsModalOpen(true)}>
-            <BarChart3 size={13} />
-            <span>Statistik</span>
+
+          <div data-tour="import-backup" style={{ display: 'inline-flex', gap: 6 }}>
+            <button type="button" className="topbar-btn" onClick={() => setTextImportOpen(true)}>
+              <ClipboardPaste size={13} />
+              <span>Text-Import</span>
+            </button>
+            <button
+              type="button"
+              className="topbar-btn"
+              onClick={() => setSettingsModal({ open: true, tab: 'backup' })}
+            >
+              <Database size={13} />
+              <span>Backup</span>
+            </button>
+            <button type="button" className="topbar-btn" onClick={() => window.print()}>
+              <Printer size={13} />
+              <span className="hide-mobile">PDF</span>
+            </button>
+          </div>
+
+          <button type="button" className="topbar-btn" onClick={() => setTourOpen(true)}>
+            <HelpCircle size={13} />
+            <span>? Tour</span>
           </button>
-          <button className="btn-sm" onClick={() => setScannerModalOpen(true)}>
-            <FileScan size={13} />
-            <span>Zeugnis-Scanner</span>
-          </button>
-          <button className="btn-sm" onClick={() => setCalendarModalOpen(true)}>
-            <Calendar size={13} />
-            <span>iCal</span>
-          </button>
-          <button className="btn-sm" onClick={() => setSettingsModal({ open: true, tab: 'push' })}>
-            <Bell size={13} />
-            <span className="hide-mobile">Push</span>
-          </button>
-          <button className="btn-sm" onClick={() => setSettingsModal({ open: true, tab: 'share' })}>
-            <Share2 size={13} />
-            <span className="hide-mobile">Teilen</span>
-          </button>
-          <button className="btn-sm" onClick={() => setSettingsModal({ open: true, tab: 'profile' })}>
+
+          <button
+            type="button"
+            className="topbar-btn"
+            onClick={() => setSettingsModal({ open: true, tab: 'profile' })}
+            title="Einstellungen & Push"
+          >
             <Settings size={13} />
           </button>
-          <button
-            className="btn-sm"
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            title="Design umschalten"
-          >
-            {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
-          </button>
-          <button className="btn-sm" onClick={handleLogout} title="Abmelden">
+
+          <button type="button" className="topbar-btn" onClick={handleLogout} title="Abmelden">
             <LogOut size={13} />
           </button>
         </div>
       </header>
 
       <main className="container">
-        {/* KPI Strip */}
-        <div className="kpi-grid">
-          <div className="kpi-cell">
-            <div className="kpi-label">
-              <span>Gesamtschnitt ({onlyPromotion ? 'Vorrückung' : 'Alle'})</span>
-              <button
-                className="btn-sm mono"
-                style={{ padding: '1px 5px', fontSize: 10 }}
-                onClick={() => setOnlyPromotion((v) => !v)}
-              >
-                {onlyPromotion ? 'NUR X' : 'ALLE'}
-              </button>
-            </div>
-            <div className={`kpi-value mono ${overallAvg !== null ? getGradeColorClass(overallAvg) : ''}`}>
-              {formatAvg(overallAvg)}
-            </div>
-          </div>
-
-          <div className="kpi-cell">
-            <div className="kpi-label">Fächer</div>
-            <div className="kpi-value mono">{subjects.length}</div>
-          </div>
-
-          <div className="kpi-cell">
-            <div className="kpi-label">Eingetragene Noten</div>
-            <div className="kpi-value mono">{grades.length}</div>
-          </div>
-
-          <div className="kpi-cell">
-            <div className="kpi-label">Anstehende Prüfungen</div>
-            <div className="kpi-value mono" style={{ color: upcomingExamsCount > 0 ? 'var(--exam)' : undefined }}>
-              {upcomingExamsCount}
-            </div>
-          </div>
-        </div>
-
-        {promotionStatus && (
+        {simMode && (
           <div
-            className={`alert ${
-              promotionStatus.level === 'error'
-                ? 'alert-error'
-                : promotionStatus.level === 'warn'
-                ? 'alert-warn'
-                : 'alert-success'
-            } mono`}
-            style={{ marginBottom: 14, fontWeight: 600 }}
+            className="alert alert-warn"
+            style={{
+              marginBottom: 14,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
           >
-            {promotionStatus.text}
+            <span>
+              <strong>Simulations-Modus aktiv:</strong> Neue Noten über &bdquo;+&ldquo; werden nur temporär (gestrichelt) getestet und nicht gespeichert.
+            </span>
+            {simGrades.length > 0 && (
+              <button type="button" className="btn-sm" onClick={() => setSimGrades([])}>
+                Simulation zurücksetzen ({simGrades.length})
+              </button>
+            )}
           </div>
         )}
 
-        {/* Main 2-Column Grid */}
-        <div className="dashboard-grid">
-          {/* Left: Subjects & Grades Table */}
-          <div className="panel">
-            <div className="panel-header">
-              <div className="panel-title">Fächer & Notenübersicht</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button
-                  className="btn-sm mono"
-                  onClick={handleSeedDefaults}
-                  title="Bayerische Standardfächer (D, E, M, Ph, C, B, G, PuG, Sm, Mu, We) ergänzen"
+        {/* 3-spaltige Dashboard-Kacheln oben */}
+        <section className="dash-cards">
+          {/* a) Aktueller Notenstand & Vorrückungs-Check */}
+          <div
+            data-tour="status-card"
+            className={`dash-card accent-${regStatus.level}`}
+          >
+            <div className="dash-card-header">
+              <span>Aktueller Notenstand ({schoolCfg.regulation})</span>
+              <button
+                type="button"
+                className="btn-sm num"
+                onClick={() => setOnlyPromotion((v) => !v)}
+              >
+                {onlyPromotion ? 'Vorrückung (X)' : 'Alle Fächer'}
+              </button>
+            </div>
+            <div className="dash-card-body">
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+                <div
+                  className={`num ${overallAvg !== null ? getScaleColorClass(overallAvg, scale) : ''}`}
+                  style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}
                 >
-                  Standardfächer
+                  {overallAvg !== null
+                    ? scale === '0-15'
+                      ? `${formatAvg(overallAvg)} Pkt.`
+                      : `Ø ${formatAvg(overallAvg)}`
+                    : '–'}
+                </div>
+                {scale === '0-15' && overallAvg !== null && (
+                  <span className="badge badge-primary num">
+                    ≈ Note {pointsToAbiGrade(overallAvg).toFixed(1).replace('.', ',')}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontWeight: 600, fontSize: 12.5 }}>{regStatus.headline}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{regStatus.detail}</div>
+            </div>
+          </div>
+
+          {/* b) Kommende Termine (bereinigte iCal-Liste ohne Duplikate) */}
+          <div className="dash-card accent-blue">
+            <div className="dash-card-header">
+              <span>Kommende Termine (iCal)</span>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="btn-sm" onClick={handleSync} disabled={syncing}>
+                  <RefreshCw size={11} />
                 </button>
-                <button
-                  className="btn-sm"
-                  onClick={() => setSubjectModal({ open: true, subject: null })}
-                >
-                  <Plus size={13} /> Fach
-                </button>
-                <button
-                  className="btn-sm btn-primary"
-                  disabled={subjects.length === 0}
-                  onClick={() =>
-                    setGradeModal({ open: true, grade: null, defaultSubjectId: subjects[0]?.id })
-                  }
-                >
-                  <Plus size={13} /> Note eintragen
+                <button type="button" className="btn-sm" onClick={() => setCalendarModalOpen(true)}>
+                  <Calendar size={11} />
                 </button>
               </div>
             </div>
-
-            {subjects.length > 0 && (
-              <div
-                style={{
-                  padding: '8px 12px',
-                  borderBottom: '1px solid var(--border)',
-                  display: 'flex',
-                  gap: 6,
-                  flexWrap: 'wrap',
-                  background: 'var(--bg)',
-                }}
-              >
-                <input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Fach oder Lehrer suchen..."
-                  style={{ flex: '1 1 160px', minHeight: 32 }}
-                />
-                <select
-                  value={subjectFilter}
-                  onChange={(e) => setSubjectFilter(e.target.value as 'all' | 'promo' | 'graded' | 'risk')}
-                  style={{ minHeight: 32 }}
-                >
-                  <option value="all">Alle Fächer</option>
-                  <option value="promo">Nur Vorrückung (X)</option>
-                  <option value="graded">Nur mit Noten</option>
-                  <option value="risk">Gefährdet (≥ 4,5)</option>
-                </select>
-                <select
-                  value={subjectSort}
-                  onChange={(e) => setSubjectSort(e.target.value as 'default' | 'worst' | 'best' | 'az')}
-                  style={{ minHeight: 32 }}
-                >
-                  <option value="default">Sort: Standard</option>
-                  <option value="worst">Schlechteste zuerst</option>
-                  <option value="best">Beste zuerst</option>
-                  <option value="az">Alphabetisch A–Z</option>
-                </select>
-              </div>
-            )}
-
-            {subjects.length === 0 ? (
-              <div className="panel-body" style={{ color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div>
-                  Noch keine Fächer angelegt. Lade direkt die bayerischen Realschul-Standardfächer oder scanne deinen Zwischenbericht.
-                </div>
-                <div>
-                  <button className="btn-primary" onClick={handleSeedDefaults}>
-                    Bayerische Standardfächer laden (D, E, M, Ph, C, B, G, PuG, Sm, Mu, We)
+            <div className="dash-card-body">
+              {upcomingEvents.length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Keine anstehenden Termine.{' '}
+                  <button
+                    type="button"
+                    className="btn-sm"
+                    style={{ marginTop: 6 }}
+                    onClick={() => setCalendarModalOpen(true)}
+                  >
+                    iCal verknüpfen
                   </button>
                 </div>
+              ) : (
+                <div className="mini-event-list">
+                  {upcomingEvents.map((ev) => (
+                    <div key={ev.id} className="mini-event">
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {ev.title}
+                      </span>
+                      <span className="num" style={{ color: 'var(--text-muted)', flexShrink: 0 }}>
+                        {new Date(ev.start_date).toLocaleDateString('de-DE', {
+                          day: '2-digit',
+                          month: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* c) Anstehende Leistungsnachweise */}
+          <div className="dash-card accent-exam">
+            <div className="dash-card-header">
+              <span>Anstehende Leistungsnachweise</span>
+              <span className="badge badge-exam num">{upcomingExams.length}</span>
+            </div>
+            <div className="dash-card-body">
+              {upcomingExams.length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Aktuell keine anstehenden Prüfungen im Kalender.
+                </div>
+              ) : (
+                <div className="mini-event-list">
+                  {upcomingExams.map((ev) => {
+                    const d = new Date(ev.start_date);
+                    const dateStr = d.toLocaleDateString('de-DE', {
+                      weekday: 'short',
+                      day: '2-digit',
+                      month: '2-digit',
+                    });
+                    const timeStr = ev.all_day
+                      ? ''
+                      : ` · ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+                    return (
+                      <div key={ev.id} className="mini-event">
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {ev.subject_hint && (
+                            <strong style={{ color: 'var(--primary)', marginRight: 5 }}>
+                              [{ev.subject_hint}]
+                            </strong>
+                          )}
+                          {ev.title}
+                        </span>
+                        <span className="num" style={{ color: 'var(--bad)', fontWeight: 600, flexShrink: 0 }}>
+                          {dateStr}
+                          {timeStr}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Kompakte Haupttabelle */}
+        <section className="panel" data-tour="subject-table">
+          <div className="panel-header">
+            <div className="panel-title">
+              <span>Fächerübersicht — {schoolCfg.shortName}</span>
+              <span className="badge num">{subjects.length} Fächer</span>
+              <span className="badge num">{effectiveGrades.length} Noten</span>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-sm"
+                onClick={() => setSimulatorModal({ open: true })}
+                disabled={subjects.length === 0}
+              >
+                <Calculator size={13} /> Wunsch-Rechner
+              </button>
+              <button type="button" className="btn-sm" onClick={() => setStatsModalOpen(true)}>
+                <BarChart3 size={13} /> Statistik
+              </button>
+              <button type="button" className="btn-sm" onClick={() => setScannerModalOpen(true)}>
+                <FileScan size={13} /> Zeugnis-Scanner
+              </button>
+              <button type="button" className="btn-sm" onClick={handleSeedDefaults}>
+                Standardfächer
+              </button>
+              <button
+                type="button"
+                className="btn-sm"
+                onClick={() => setSubjectModal({ open: true, subject: null })}
+              >
+                <Plus size={13} /> Fach
+              </button>
+              <button
+                type="button"
+                className="btn-sm btn-primary"
+                disabled={subjects.length === 0}
+                onClick={() =>
+                  setGradeModal({ open: true, grade: null, defaultSubjectId: subjects[0]?.id })
+                }
+              >
+                <Plus size={13} /> Note
+              </button>
+            </div>
+          </div>
+
+          {subjects.length > 0 && (
+            <div className="filter-bar">
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Fach oder Lehrkraft suchen..."
+                style={{ flex: '1 1 180px' }}
+              />
+              <select
+                value={subjectFilter}
+                onChange={(e) => setSubjectFilter(e.target.value as 'all' | 'promo' | 'graded' | 'risk')}
+              >
+                <option value="all">Alle Fächer</option>
+                <option value="promo">Nur Vorrückung (X)</option>
+                <option value="graded">Nur mit Noten</option>
+                <option value="risk">
+                  {scale === '0-15' ? 'Unterpunktet (< 5 Pkt.)' : 'Gefährdet (≥ 4,5)'}
+                </option>
+              </select>
+              <select
+                value={subjectSort}
+                onChange={(e) => setSubjectSort(e.target.value as 'default' | 'worst' | 'best' | 'az')}
+              >
+                <option value="default">Sort: Standard</option>
+                <option value="worst">Schlechteste zuerst</option>
+                <option value="best">Beste zuerst</option>
+                <option value="az">Alphabetisch A–Z</option>
+              </select>
+              <button
+                type="button"
+                className="btn-sm"
+                onClick={() => setSettingsModal({ open: true, tab: 'push' })}
+              >
+                <Bell size={12} /> Push
+              </button>
+            </div>
+          )}
+
+          {subjects.length === 0 ? (
+            <div className="panel-body" style={{ color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                Noch keine Fächer vorhanden. Lade die bayerischen Standardfächer oder importiere deine Noten per Text-Import / Zeugnis-Scanner.
               </div>
-            ) : (
-              <>
-              <div className="desktop-only" style={{ overflowX: 'auto' }}>
-                <table className="subject-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: 64 }}>Kürzel</th>
-                      <th>Fach</th>
-                      <th className="hide-mobile" style={{ width: 52 }}>Vorr.</th>
-                      <th>Noten (Klick zum Bearbeiten)</th>
-                      <th style={{ textAlign: 'right', width: 96 }}>Ø Schnitt</th>
-                      <th className="hide-mobile" style={{ textAlign: 'center', width: 52 }}>Zgn.</th>
-                      <th style={{ textAlign: 'right', width: 104 }}>Aktionen</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleSubjects.map((s) => {
-                      const subGrades = grades.filter((g) => g.subject_id === s.id);
-                      const avg = calcSubjectAverage(subGrades);
-                      const rounded = avg !== null ? Math.min(6, Math.max(1, Math.round(avg))) : null;
-                      const isKippe = avg !== null && Math.abs((avg % 1) - 0.5) <= 0.05;
-                      const barPct = avg !== null ? Math.max(8, Math.min(100, ((6 - avg) / 5) * 100)) : 0;
-                      return (
-                        <tr key={s.id}>
+              <div>
+                <button type="button" className="btn-primary" onClick={handleSeedDefaults}>
+                  Bayerische Standardfächer anlegen
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="subject-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 170 }}>Fach</th>
+                    <th>{schoolCfg.bigLabel}</th>
+                    <th>{schoolCfg.smallLabel}</th>
+                    <th style={{ textAlign: 'right', width: 105 }}>Ø Schnitt</th>
+                    <th style={{ textAlign: 'center', width: 64 }}>Zgn.</th>
+                    <th style={{ textAlign: 'right', width: 108 }}>Aktionen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleSubjects.map((s, rowIdx) => {
+                    const subGrades = effectiveGrades.filter((g) => g.subject_id === s.id);
+                    const bigGrades = subGrades.filter(isBigGrade);
+                    const smallGrades = subGrades.filter((g) => !isBigGrade(g));
+                    const avg = calcWeightedSubjectAverage(subGrades, s.weighting_mode || '2:1');
+                    const kippe = getKippeInfo(avg, scale);
+                    const roundedStr = getRoundedDisplay(avg, scale);
+                    const colorClass = avg !== null ? getScaleColorClass(avg, scale) : '';
+
+                    return (
+                      <React.Fragment key={s.id}>
+                        <tr>
                           <td>
-                            <button
-                              className="btn-sm mono"
-                              style={{ fontWeight: 700, width: '100%' }}
-                              onClick={() => setSubjectModal({ open: true, subject: s })}
-                              title="Fach bearbeiten"
-                            >
-                              {s.short_name}
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <strong className="num" style={{ color: 'var(--primary)' }}>
+                                {s.short_name}
+                              </strong>
+                              <span style={{ fontWeight: 600 }}>{s.full_name}</span>
+                              {Boolean(s.is_promotion_subject) && (
+                                <span className="badge badge-primary" title="Vorrückungsfach">
+                                  X
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                              {s.weighting_mode === '1:1' ? 'Alle 1-fach' : '2:1'}
+                              {s.teacher ? ` · ${s.teacher}` : ''}
+                            </div>
                           </td>
-                          <td>
-                            <div style={{ fontWeight: 600 }}>{s.full_name}</div>
-                            {s.teacher && (
-                              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{s.teacher}</div>
-                            )}
-                          </td>
-                          <td className="hide-mobile mono">
-                            {s.is_promotion_subject ? (
-                              <span className="badge badge-promo">X</span>
-                            ) : (
-                              <span style={{ color: 'var(--text-muted)' }}>–</span>
-                            )}
-                          </td>
+
+                          {/* Große Leistungsnachweise */}
                           <td>
                             <div className="grade-list">
-                              {subGrades.length === 0 ? (
-                                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>–</span>
+                              {bigGrades.length === 0 ? (
+                                <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>–</span>
                               ) : (
-                                subGrades.map((g) => (
+                                bigGrades.map((g) => (
                                   <button
                                     key={g.id}
                                     type="button"
-                                    className="grade-chip mono"
-                                    title={`${g.type} (×${g.weight}) am ${g.date}${g.note ? ` — ${g.note}` : ''}`}
-                                    onClick={() => setGradeModal({ open: true, grade: g })}
+                                    className={`grade-chip num ${getScaleColorClass(g.value, scale)} ${
+                                      g.isSim ? 'grade-sim' : ''
+                                    }`}
+                                    title={`${g.type} (${g.weight}×) am ${g.date}${g.note ? ` — ${g.note}` : ''}${
+                                      g.isSim ? ' [Simulation – Klick zum Entfernen]' : ''
+                                    }`}
+                                    onClick={() => {
+                                      if (g.isSim) {
+                                        setSimGrades((prev) => prev.filter((x) => x.id !== g.id));
+                                      } else {
+                                        setGradeModal({ open: true, grade: g });
+                                      }
+                                    }}
                                   >
-                                    <span className={`grade-val ${getGradeColorClass(g.value)}`}>
+                                    <span>
                                       {g.value}
+                                      {g.tendency || ''}
+                                    </span>
+                                    <span className="grade-meta">{g.weight}×</span>
+                                  </button>
+                                ))
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Kleine Leistungsnachweise */}
+                          <td>
+                            <div className="grade-list">
+                              {smallGrades.length === 0 ? (
+                                <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>–</span>
+                              ) : (
+                                smallGrades.map((g) => (
+                                  <button
+                                    key={g.id}
+                                    type="button"
+                                    className={`grade-chip num ${getScaleColorClass(g.value, scale)} ${
+                                      g.isSim ? 'grade-sim' : ''
+                                    }`}
+                                    title={`${g.type} (${g.weight}×) am ${g.date}${g.note ? ` — ${g.note}` : ''}${
+                                      g.isSim ? ' [Simulation – Klick zum Entfernen]' : ''
+                                    }`}
+                                    onClick={() => {
+                                      if (g.isSim) {
+                                        setSimGrades((prev) => prev.filter((x) => x.id !== g.id));
+                                      } else {
+                                        setGradeModal({ open: true, grade: g });
+                                      }
+                                    }}
+                                  >
+                                    <span>
+                                      {g.value}
+                                      {g.tendency || ''}
                                     </span>
                                     <span className="grade-meta">
-                                      {getGradeShortLabel(g.type)}×{g.weight}
+                                      {getGradeShortLabel(g.type)}
+                                      {g.weight !== 1 ? ` ${g.weight}×` : ''}
                                     </span>
                                   </button>
                                 ))
                               )}
                             </div>
                           </td>
-                          <td
-                            className={`mono ${avg !== null ? getGradeColorClass(avg) : ''}`}
-                            style={{ textAlign: 'right', fontWeight: 700, fontSize: 14 }}
-                          >
-                            <div>
-                              {formatAvg(avg)}
-                              {isKippe && <span className="kippe-tag">KIPPE</span>}
-                            </div>
-                            {avg !== null && (
-                              <div className="avg-bar-track">
-                                <div
-                                  className="avg-bar-fill"
-                                  style={{
-                                    width: `${barPct}%`,
-                                    background: `var(--${getGradeColorClass(avg)})`,
-                                  }}
-                                />
-                              </div>
-                            )}
-                          </td>
-                          <td className="hide-mobile" style={{ textAlign: 'center' }}>
-                            {rounded !== null ? (
-                              <span className={`zeugnis-box mono ${getGradeColorClass(rounded)}`}>
-                                {rounded}
+
+                          {/* Exakter Schnitt + KIPPT */}
+                          <td className={`num ${colorClass}`} style={{ textAlign: 'right', fontWeight: 700 }}>
+                            {formatAvg(avg)}
+                            {kippe.isKippe && (
+                              <span className="kippe-tag" title={kippe.hint}>
+                                KIPPT
                               </span>
-                            ) : (
-                              <span className="mono" style={{ color: 'var(--text-muted)' }}>–</span>
                             )}
                           </td>
+
+                          {/* Gerundete Zeugnisnote */}
+                          <td style={{ textAlign: 'center' }}>
+                            <span className={`zeugnis-box num ${colorClass}`}>{roundedStr}</span>
+                          </td>
+
+                          {/* Aktionen */}
                           <td style={{ textAlign: 'right' }}>
                             <div style={{ display: 'inline-flex', gap: 4 }}>
                               <button
+                                type="button"
+                                data-tour={rowIdx === 0 ? 'quick-add' : undefined}
+                                className={`btn-sm ${quickAddSubjectId === s.id ? 'btn-primary' : ''}`}
+                                title="Schnell-Eingabe direkt darunter öffnen"
+                                onClick={() => openQuickAdd(s.id)}
+                              >
+                                <Plus size={12} />
+                              </button>
+                              <button
+                                type="button"
                                 className="btn-sm"
-                                title="Fach bearbeiten / löschen"
+                                title="Fach bearbeiten"
                                 onClick={() => setSubjectModal({ open: true, subject: s })}
                               >
                                 <Pencil size={12} />
                               </button>
                               <button
+                                type="button"
                                 className="btn-sm"
-                                title="Notenrechner für dieses Fach"
+                                title="Wunsch-Noten-Rechner"
                                 onClick={() => setSimulatorModal({ open: true, subjectId: s.id })}
                               >
                                 <Calculator size={12} />
                               </button>
-                              <button
-                                className="btn-sm btn-primary"
-                                title="Note hinzufügen"
-                                onClick={() =>
-                                  setGradeModal({ open: true, grade: null, defaultSubjectId: s.id })
-                                }
-                              >
-                                <Plus size={12} />
-                              </button>
                             </div>
                           </td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
 
-              <div className="mobile-only mobile-subject-list">
-                {visibleSubjects.map((s) => {
-                  const subGrades = grades.filter((g) => g.subject_id === s.id);
-                  const avg = calcSubjectAverage(subGrades);
-                  const rounded = avg !== null ? Math.min(6, Math.max(1, Math.round(avg))) : null;
-                  const isKippe = avg !== null && Math.abs((avg % 1) - 0.5) <= 0.05;
-                  return (
-                    <div key={s.id} className="mobile-subject-card">
-                      <div className="mobile-subject-top">
-                        <div className="mobile-subject-left">
-                          <button
-                            className="btn-sm mono"
-                            style={{ fontWeight: 700, minWidth: 44 }}
-                            onClick={() => setSubjectModal({ open: true, subject: s })}
-                          >
-                            {s.short_name}
-                          </button>
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {s.full_name}
-                            </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                              {s.is_promotion_subject ? 'Vorrückung (X)' : 'Nebenfach'}
-                              {s.teacher ? ` · ${s.teacher}` : ''}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="mobile-subject-right">
-                          <div style={{ textAlign: 'right' }}>
-                            <div className={`mono ${avg !== null ? getGradeColorClass(avg) : ''}`} style={{ fontWeight: 700, fontSize: 15 }}>
-                              Ø {formatAvg(avg)}
-                            </div>
-                            {isKippe && <span className="kippe-tag">KIPPE</span>}
-                          </div>
-                          {rounded !== null && (
-                            <span className={`zeugnis-box mono ${getGradeColorClass(rounded)}`}>
-                              {rounded}
-                            </span>
-                          )}
-                          <button
-                            className="btn-sm"
-                            style={{ minWidth: 34 }}
-                            title="Fach bearbeiten"
-                            onClick={() => setSubjectModal({ open: true, subject: s })}
-                          >
-                            <Pencil size={13} />
-                          </button>
-                          <button
-                            className="btn-sm btn-primary"
-                            style={{ minWidth: 36 }}
-                            onClick={() =>
-                              setGradeModal({ open: true, grade: null, defaultSubjectId: s.id })
-                            }
-                          >
-                            <Plus size={14} />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grade-list">
-                        {subGrades.length === 0 ? (
-                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Noch keine Noten</span>
-                        ) : (
-                          subGrades.map((g) => (
-                            <button
-                              key={g.id}
-                              type="button"
-                              className="grade-chip mono"
-                              onClick={() => setGradeModal({ open: true, grade: g })}
-                            >
-                              <span className={`grade-val ${getGradeColorClass(g.value)}`}>
-                                {g.value}
-                              </span>
-                              <span className="grade-meta">
-                                {getGradeShortLabel(g.type)}×{g.weight}
-                              </span>
-                            </button>
-                          ))
+                        {/* Inline Quick-Add Bar */}
+                        {quickAddSubjectId === s.id && (
+                          <tr className="quick-add-row">
+                            <td colSpan={6}>
+                              <form
+                                className="quick-add-form"
+                                onSubmit={(e) => handleQuickAddSubmit(e, s.id)}
+                              >
+                                <strong style={{ fontSize: 12, color: 'var(--primary)' }}>
+                                  {simMode ? `Test-Note (${s.short_name}):` : `Schnell-Eingabe (${s.short_name}):`}
+                                </strong>
+                                <input
+                                  autoFocus
+                                  className="num"
+                                  type="text"
+                                  inputMode="decimal"
+                                  style={{ width: 64 }}
+                                  value={qaValue}
+                                  onChange={(e) => setQaValue(e.target.value)}
+                                  placeholder={scale === '0-15' ? '0–15' : '1–6'}
+                                />
+                                <select
+                                  value={qaType}
+                                  onChange={(e) => {
+                                    const next = e.target.value as GradeType;
+                                    setQaType(next);
+                                    setQaWeight(next === 'Schulaufgabe' ? '2' : '1');
+                                  }}
+                                >
+                                  {GRADE_TYPES.map((t) => (
+                                    <option key={t.type} value={t.type}>
+                                      {t.type}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select value={qaWeight} onChange={(e) => setQaWeight(e.target.value)}>
+                                  <option value="1">1× Gewicht</option>
+                                  <option value="2">2× Gewicht</option>
+                                  <option value="0.5">0,5× Gewicht</option>
+                                </select>
+                                <button type="submit" className="btn-sm btn-primary" disabled={qaSaving}>
+                                  {qaSaving ? '...' : simMode ? 'Simulieren (Enter)' : 'Speichern (Enter)'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-sm"
+                                  onClick={() => setQuickAddSubjectId(null)}
+                                >
+                                  Abbrechen
+                                </button>
+                              </form>
+                            </td>
+                          </tr>
                         )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              </>
-            )}
-          </div>
-
-          {/* Right: Upcoming Events Widget */}
-          <CalendarWidget
-            events={events}
-            subjects={subjects}
-            syncing={syncing}
-            onSync={handleSync}
-            onOpenCalendarSettings={() => setCalendarModalOpen(true)}
-            onQuickAddGrade={handleQuickAddGradeFromEvent}
-          />
-        </div>
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       </main>
 
       <FeedbackFooter />
+
+      {/* Modals */}
+      <OnboardingTour
+        open={tourOpen}
+        scale={scale}
+        schoolCfg={schoolCfg}
+        onClose={() => setTourOpen(false)}
+      />
+
+      {profileModalOpen && (
+        <ProfileModal
+          profiles={profiles}
+          activeProfile={activeProfile}
+          onSelectProfile={handleSelectProfile}
+          onSaveProfiles={handleSaveProfiles}
+          onClose={() => setProfileModalOpen(false)}
+        />
+      )}
+
+      {textImportOpen && (
+        <TextImportModal
+          scale={scale}
+          onClose={() => setTextImportOpen(false)}
+          onImported={loadData}
+        />
+      )}
 
       {subjectModal.open && (
         <SubjectModal
@@ -659,10 +962,12 @@ export const App: React.FC = () => {
         <GradeModal
           subjects={subjects}
           grade={gradeModal.grade}
+          scale={scale}
           defaultSubjectId={gradeModal.defaultSubjectId}
           defaultDate={gradeModal.defaultDate}
           defaultNote={gradeModal.defaultNote}
           defaultType={gradeModal.defaultType}
+          defaultSemester={semester === '2' ? '2' : '1'}
           calendarEventUid={gradeModal.calendarEventUid}
           onClose={() => setGradeModal({ open: false, grade: null })}
           onSaved={loadData}
@@ -698,7 +1003,7 @@ export const App: React.FC = () => {
       {simulatorModal.open && (
         <SimulatorModal
           subjects={subjects}
-          grades={grades}
+          grades={effectiveGrades}
           initialSubjectId={simulatorModal.subjectId}
           onClose={() => setSimulatorModal({ open: false })}
         />
@@ -707,7 +1012,7 @@ export const App: React.FC = () => {
       {statsModalOpen && (
         <StatsModal
           subjects={subjects}
-          grades={grades}
+          grades={effectiveGrades}
           onClose={() => setStatsModalOpen(false)}
         />
       )}

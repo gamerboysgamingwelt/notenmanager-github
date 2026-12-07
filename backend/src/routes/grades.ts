@@ -17,11 +17,13 @@ export const GRADE_TYPES = [
 
 const gradeSchema = z.object({
   subject_id: z.number().int().positive(),
-  value: z.number().min(1, 'Note zwischen 1 und 6').max(6, 'Note zwischen 1 und 6'),
+  value: z.number().min(0, 'Note/Punkte zwischen 0 und 15').max(15, 'Note/Punkte zwischen 0 und 15'),
   weight: z.number().min(0.25).max(10),
   type: z.enum(GRADE_TYPES),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format YYYY-MM-DD'),
   note: z.string().max(250).optional().default(''),
+  semester: z.enum(['1', '2']).optional().default('1'),
+  tendency: z.enum(['', '+', '-']).optional().default(''),
   calendar_event_uid: z.string().max(200).nullable().optional(),
 });
 
@@ -43,8 +45,8 @@ router.post('/', requireAuth, (req: AuthRequest, res) => {
 
   const info = db
     .prepare(
-      `INSERT INTO grades (user_id, subject_id, value, weight, type, date, note, calendar_event_uid)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO grades (user_id, subject_id, value, weight, type, date, note, semester, tendency, calendar_event_uid)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       req.user!.id,
@@ -54,12 +56,14 @@ router.post('/', requireAuth, (req: AuthRequest, res) => {
       parsed.data.type,
       parsed.data.date,
       parsed.data.note.trim(),
+      parsed.data.semester,
+      parsed.data.tendency,
       parsed.data.calendar_event_uid || null
     );
 
   const grade = db
     .prepare(
-      'SELECT id, subject_id, value, weight, type, date, note, calendar_event_uid, created_at FROM grades WHERE id = ?'
+      'SELECT id, subject_id, value, weight, type, date, note, semester, tendency, calendar_event_uid, created_at FROM grades WHERE id = ?'
     )
     .get(info.lastInsertRowid);
 
@@ -83,7 +87,7 @@ router.put('/:id', requireAuth, (req: AuthRequest, res) => {
   }
 
   db.prepare(
-    `UPDATE grades SET subject_id = ?, value = ?, weight = ?, type = ?, date = ?, note = ?
+    `UPDATE grades SET subject_id = ?, value = ?, weight = ?, type = ?, date = ?, note = ?, semester = ?, tendency = ?
      WHERE id = ? AND user_id = ?`
   ).run(
     parsed.data.subject_id,
@@ -92,13 +96,15 @@ router.put('/:id', requireAuth, (req: AuthRequest, res) => {
     parsed.data.type,
     parsed.data.date,
     parsed.data.note.trim(),
+    parsed.data.semester,
+    parsed.data.tendency,
     id,
     req.user!.id
   );
 
   const grade = db
     .prepare(
-      'SELECT id, subject_id, value, weight, type, date, note, calendar_event_uid, created_at FROM grades WHERE id = ?'
+      'SELECT id, subject_id, value, weight, type, date, note, semester, tendency, calendar_event_uid, created_at FROM grades WHERE id = ?'
     )
     .get(id);
 

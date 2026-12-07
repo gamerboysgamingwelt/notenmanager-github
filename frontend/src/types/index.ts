@@ -7,12 +7,37 @@ export type GradeType =
   | 'Hausaufgabe'
   | 'Mitarbeit / Praktisch';
 
+export type SchoolTypeId =
+  | 'realschule'
+  | 'gymnasium_mittel'
+  | 'gymnasium_ober'
+  | 'fos_bos'
+  | 'mittelschule'
+  | 'grundschule'
+  | 'berufsschule'
+  | 'custom';
+
+export type GradingScale = '1-6' | '0-15';
+export type SemesterFilter = 'all' | '1' | '2';
+
+export interface SchoolProfile {
+  id: string;
+  label: string;
+  schoolType: SchoolTypeId;
+  gradingScale: GradingScale;
+  branch?: string;
+  examMode?: boolean; // e.g. 10. Kl. Abschlussprüfung / Quali / Übertritt / Abitur
+}
+
 export interface User {
   id: number;
   email: string;
   name: string;
   school_class: string;
   school_year: string;
+  school_type?: SchoolTypeId;
+  grading_scale?: GradingScale;
+  branch?: string;
   share_token: string | null;
   notify_3d: number;
   notify_1d: number;
@@ -25,6 +50,7 @@ export interface Subject {
   full_name: string;
   teacher: string;
   is_promotion_subject: number;
+  weighting_mode?: '2:1' | '1:1';
   created_at?: string;
 }
 
@@ -36,8 +62,11 @@ export interface Grade {
   type: GradeType;
   date: string;
   note: string;
+  semester?: '1' | '2';
+  tendency?: '' | '+' | '-';
   calendar_event_uid?: string | null;
   created_at?: string;
+  isSim?: boolean;
 }
 
 export interface IcalFeed {
