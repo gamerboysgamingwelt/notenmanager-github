@@ -393,6 +393,11 @@ export const App: React.FC = () => {
       {/* Straffe Top-Leiste in Bayerisch-Blau (#005a9e) */}
       <header className="topbar" data-tour="topbar">
         <div className="brand">
+          <img
+            src="/logo.png"
+            alt="Bayern Notenmanager"
+            style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', background: '#fff' }}
+          />
           <span>Bayern Notenmanager</span>
           {user.is_admin && (
             <span className="topbar-btn active" style={{ fontSize: 10.5, padding: '2px 6px' }}>

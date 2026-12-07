@@ -91,6 +91,11 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
       <div className="auth-card">
         <div className="panel-header" style={{ background: 'var(--primary)', color: '#fff' }}>
           <div className="brand">
+            <img
+              src="/logo.png"
+              alt="Bayern Notenmanager"
+              style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', background: '#fff' }}
+            />
             <span>Bayern Notenmanager</span>
           </div>
         </div>
