@@ -72,15 +72,28 @@ async function ensureAppSessionForOAuth(
   res: Response,
   provider: 'discord' | 'google',
   providerId: string,
-  displayName: string
+  displayName: string,
+  realEmail?: string | null
 ): Promise<{ isNewUser: boolean }> {
   // If user already has an active app session cookie, keep it!
   if (req.cookies?.rsnm_session) return { isNewUser: false };
 
+  const normalizedRealEmail = realEmail ? realEmail.trim().toLowerCase() : null;
   const syntheticEmail = `${provider}_${providerId}@oauth.notenmanager.local`;
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(syntheticEmail) as
-    | { id: number }
-    | undefined;
+
+  // 1. Match existing account by real email first (prevents duplicate empty accounts!)
+  let existing = normalizedRealEmail
+    ? (db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(normalizedRealEmail) as
+        | { id: number }
+        | undefined)
+    : undefined;
+
+  // 2. Fallback to synthetic OAuth email
+  if (!existing) {
+    existing = db.prepare('SELECT id FROM users WHERE email = ?').get(syntheticEmail) as
+      | { id: number }
+      | undefined;
+  }
 
   let appUserId: number;
   let isNewUser = false;
@@ -97,7 +110,7 @@ async function ensureAppSessionForOAuth(
         `INSERT INTO users (email, password_hash, name, school_class, school_year, school_type, grading_scale, branch)
          VALUES (?, ?, ?, '', '2026/2027', 'realschule', '1-6', 'I')`
       )
-      .run(syntheticEmail, randomHash, displayName.slice(0, 80) || 'Schüler');
+      .run(normalizedRealEmail || syntheticEmail, randomHash, displayName.slice(0, 80) || 'Schüler');
     appUserId = Number(info.lastInsertRowid);
     isNewUser = true;
   }
@@ -116,7 +129,7 @@ oauthRouter.get('/discord', (req, res) => {
   const redirectUri = `${getBaseUrl(req)}/auth/discord/callback`;
   const url = `https://discord.com/api/oauth2/authorize?client_id=${encodeURIComponent(
     clientId
-  )}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=identify`;
+  )}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=identify%20email`;
   res.redirect(url);
 });
 
@@ -151,7 +164,12 @@ oauthRouter.get('/discord/callback', async (req, res) => {
     const userRes = await fetch('https://discord.com/api/users/@me', {
       headers: { Authorization: `Bearer ${tokenJson.access_token}` },
     });
-    const userJson = (await userRes.json()) as { id?: string; global_name?: string; username?: string };
+    const userJson = (await userRes.json()) as {
+      id?: string;
+      global_name?: string;
+      username?: string;
+      email?: string;
+    };
     if (!userJson.id) {
       res.redirect('/?sync_error=discord_user');
       return;
@@ -160,7 +178,14 @@ oauthRouter.get('/discord/callback', async (req, res) => {
     const displayName = userJson.global_name || userJson.username || 'Discord-Nutzer';
     const userId = upsertOAuthUser('discord', userJson.id, displayName);
     setOAuthCookie(res, userId);
-    const { isNewUser } = await ensureAppSessionForOAuth(req, res, 'discord', userJson.id, displayName);
+    const { isNewUser } = await ensureAppSessionForOAuth(
+      req,
+      res,
+      'discord',
+      userJson.id,
+      displayName,
+      userJson.email
+    );
     res.redirect(isNewUser ? '/?oauth_setup=1' : '/?sync_connected=discord');
   } catch {
     res.redirect('/?sync_error=discord_failed');

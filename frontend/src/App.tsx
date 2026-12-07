@@ -16,11 +16,13 @@ import {
   GraduationCap,
   HelpCircle,
   LogOut,
+  Moon,
   Pencil,
   Plus,
   Printer,
   RefreshCw,
   Settings,
+  Sun,
 } from 'lucide-react';
 import { api } from './lib/api';
 import { formatAvg, getGradeShortLabel, GRADE_TYPES } from './lib/grades';
@@ -98,6 +100,9 @@ export const App: React.FC = () => {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
 
   // UI Controls
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    localStorage.getItem('rsnm_theme') === 'dark' ? 'dark' : 'light'
+  );
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>(() => {
     const saved = localStorage.getItem('rsnm_a11y_font');
@@ -166,6 +171,11 @@ export const App: React.FC = () => {
     open: boolean;
     tab: 'profile' | 'push' | 'backup' | 'share';
   }>({ open: false, tab: 'profile' });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('rsnm_theme', theme);
+  }, [theme]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-font', fontScale);
@@ -624,6 +634,16 @@ export const App: React.FC = () => {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            className="topbar-btn"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            title={theme === 'dark' ? 'Hell-Modus aktivieren' : 'Dark-Mode aktivieren'}
+            aria-label="Design umschalten"
+          >
+            {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+          </button>
 
           <button
             type="button"
