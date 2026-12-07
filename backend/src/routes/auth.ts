@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { db } from '../db/database';
 import {
   AuthRequest,
+  isAdminEmail,
   requireAuth,
   signToken,
   setAuthCookie,
@@ -240,6 +241,48 @@ router.post('/share-token', requireAuth, (req: AuthRequest, res) => {
 router.delete('/share-token', requireAuth, (req: AuthRequest, res) => {
   db.prepare('UPDATE users SET share_token = NULL WHERE id = ?').run(req.user!.id);
   res.json({ ok: true });
+});
+
+// Passwort ändern
+const passwordChangeSchema = z.object({
+  current_password: z.string().min(1),
+  new_password: z.string().min(6, 'Neues Passwort muss mindestens 6 Zeichen haben').max(100),
+});
+
+router.put('/password', requireAuth, async (req: AuthRequest, res) => {
+  const parsed = passwordChangeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Ungültige Eingaben' });
+    return;
+  }
+  const row = db
+    .prepare('SELECT password_hash FROM users WHERE id = ?')
+    .get(req.user!.id) as { password_hash: string } | undefined;
+  if (!row || !(await bcrypt.compare(parsed.data.current_password, row.password_hash))) {
+    res.status(401).json({ error: 'Aktuelles Passwort ist falsch' });
+    return;
+  }
+  const newHash = await bcrypt.hash(parsed.data.new_password, 12);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, req.user!.id);
+  res.json({ ok: true });
+});
+
+// Admin / Dev Live-Statistiken (nur marc.tafelmeier@web.de)
+router.get('/admin/stats', requireAuth, (req: AuthRequest, res) => {
+  if (!isAdminEmail(req.user?.email)) {
+    res.status(403).json({ error: 'Nur für Admin/Dev' });
+    return;
+  }
+  const count = (sql: string) => (db.prepare(sql).get() as { c: number }).c;
+  res.json({
+    users: count('SELECT COUNT(*) as c FROM users'),
+    subjects: count('SELECT COUNT(*) as c FROM subjects'),
+    grades: count('SELECT COUNT(*) as c FROM grades'),
+    feeds: count('SELECT COUNT(*) as c FROM ical_feeds'),
+    pushSubscriptions: count('SELECT COUNT(*) as c FROM push_subscriptions'),
+    feedbackOpen: count("SELECT COUNT(*) as c FROM feedback WHERE status IN ('Neu', 'In Arbeit', 'Geplant')"),
+    uptimeSeconds: Math.floor(process.uptime()),
+  });
 });
 
 // DSGVO Art. 17: Recht auf Löschung (Account + alle Daten unwiderruflich löschen)

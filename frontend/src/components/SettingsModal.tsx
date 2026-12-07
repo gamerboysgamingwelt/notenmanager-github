@@ -34,13 +34,26 @@ export const SettingsModal: React.FC<Props> = ({
   onUserUpdated,
   onDataChanged,
 }) => {
-  const [tab, setTab] = useState<'profile' | 'push' | 'backup' | 'share'>(initialTab);
+  const [tab, setTab] = useState<'profile' | 'push' | 'backup' | 'share' | 'admin'>(initialTab);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Profile
+  // Profile & Password
   const [name, setName] = useState(user.name);
   const [schoolClass, setSchoolClass] = useState(user.school_class);
   const [schoolYear, setSchoolYear] = useState(user.school_year);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+
+  // Admin stats
+  const [adminStats, setAdminStats] = useState<{
+    users: number;
+    subjects: number;
+    grades: number;
+    feeds: number;
+    pushSubscriptions: number;
+    feedbackOpen: number;
+    uptimeSeconds: number;
+  } | null>(null);
 
   // Push
   const [pushConfig, setPushConfig] = useState<PushConfig | null>(null);
@@ -66,7 +79,28 @@ export const SettingsModal: React.FC<Props> = ({
         })
         .catch(() => {});
     }
-  }, [tab]);
+    if (tab === 'admin' && user.is_admin) {
+      api<typeof adminStats>('/auth/admin/stats')
+        .then(setAdminStats)
+        .catch(() => {});
+    }
+  }, [tab, user.is_admin]);
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    try {
+      await api('/auth/password', {
+        method: 'PUT',
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setMsg({ type: 'success', text: 'Passwort erfolgreich geändert.' });
+    } catch (err: unknown) {
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : 'Fehler beim Ändern' });
+    }
+  };
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -233,6 +267,7 @@ export const SettingsModal: React.FC<Props> = ({
               ['push', 'Push'],
               ['backup', 'Backup'],
               ['share', 'Teilen'],
+              ...(user.is_admin ? ([['admin', 'Admin']] as const) : []),
             ] as const
           ).map(([key, label]) => (
             <button
@@ -294,6 +329,65 @@ export const SettingsModal: React.FC<Props> = ({
                 </button>
               </div>
             </form>
+          )}
+
+          {tab === 'profile' && (
+            <form
+              onSubmit={handleChangePassword}
+              style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}
+            >
+              <div className="form-label">Passwort ändern</div>
+              <div className="form-grid">
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Aktuelles Passwort"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Neues Passwort (mind. 6 Zeichen)"
+                />
+              </div>
+              <button type="submit" className="btn-sm" style={{ alignSelf: 'flex-end' }}>
+                Passwort aktualisieren
+              </button>
+            </form>
+          )}
+
+          {tab === 'admin' && user.is_admin && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="form-label">Admin / Dev Live-Status (marc.tafelmeier@web.de)</div>
+              {adminStats ? (
+                <div className="form-grid">
+                  <div className="feedback-card">
+                    <span className="form-label">Registrierte Nutzer</span>
+                    <strong className="num" style={{ fontSize: 22 }}>{adminStats.users}</strong>
+                  </div>
+                  <div className="feedback-card">
+                    <span className="form-label">Fächer / Noten</span>
+                    <strong className="num" style={{ fontSize: 22 }}>{adminStats.subjects} / {adminStats.grades}</strong>
+                  </div>
+                  <div className="feedback-card">
+                    <span className="form-label">iCal-Feeds / Push-Geräte</span>
+                    <strong className="num" style={{ fontSize: 22 }}>{adminStats.feeds} / {adminStats.pushSubscriptions}</strong>
+                  </div>
+                  <div className="feedback-card">
+                    <span className="form-label">Offenes Feedback / Uptime</span>
+                    <strong className="num" style={{ fontSize: 18 }}>
+                      {adminStats.feedbackOpen} · {Math.floor(adminStats.uptimeSeconds / 60)} min
+                    </strong>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ color: 'var(--text-muted)' }}>Lade Server-Statistiken...</div>
+              )}
+            </div>
           )}
 
           {tab === 'push' && (

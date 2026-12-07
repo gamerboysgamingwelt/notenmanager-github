@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   BarChart3,
   Bell,
   BookOpen,
@@ -59,6 +60,7 @@ import { InfoModal } from './components/InfoModal';
 import { TimetableModal } from './components/TimetableModal';
 import { TasksModal, TaskItem } from './components/TasksModal';
 import { CookieBanner } from './components/CookieBanner';
+import { ExamCalcModal } from './components/ExamCalcModal';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -132,6 +134,7 @@ export const App: React.FC = () => {
     open: false,
   });
   const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [examCalcOpen, setExamCalcOpen] = useState(false);
   const [settingsModal, setSettingsModal] = useState<{
     open: boolean;
     tab: 'profile' | 'push' | 'backup' | 'share';
@@ -731,6 +734,13 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 className="btn-sm"
+                onClick={() => setExamCalcOpen(true)}
+              >
+                <Award size={13} /> Abschluss-Rechner
+              </button>
+              <button
+                type="button"
+                className="btn-sm"
                 onClick={() => setSimulatorModal({ open: true })}
                 disabled={subjects.length === 0}
               >
@@ -1184,6 +1194,14 @@ export const App: React.FC = () => {
           subjects={subjects}
           grades={effectiveGrades}
           onClose={() => setStatsModalOpen(false)}
+        />
+      )}
+
+      {examCalcOpen && (
+        <ExamCalcModal
+          scale={scale}
+          schoolCfg={schoolCfg}
+          onClose={() => setExamCalcOpen(false)}
         />
       )}
     </div>

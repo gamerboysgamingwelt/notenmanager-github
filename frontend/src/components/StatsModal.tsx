@@ -32,6 +32,32 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
   const saAvg = calcSubjectAverage(saGrades);
   const otherAvg = calcSubjectAverage(otherGrades);
 
+  // Build cumulative average trend over time (sorted by date)
+  const chrono = [...grades].sort((a, b) => a.date.localeCompare(b.date));
+  const trendPoints: Array<{ date: string; avg: number }> = [];
+  let runSum = 0;
+  let runW = 0;
+  for (const g of chrono) {
+    runSum += g.value * g.weight;
+    runW += g.weight;
+    trendPoints.push({ date: g.date, avg: runSum / runW });
+  }
+  const maxY = Math.max(6, ...trendPoints.map((p) => p.avg));
+  const minY = Math.min(1, ...trendPoints.map((p) => p.avg));
+  const svgW = 540;
+  const svgH = 120;
+  const polyPoints =
+    trendPoints.length >= 2
+      ? trendPoints
+          .map((p, i) => {
+            const x = 16 + (i / (trendPoints.length - 1)) * (svgW - 32);
+            const norm = (p.avg - minY) / Math.max(0.5, maxY - minY);
+            const y = maxY > 6 ? svgH - 16 - norm * (svgH - 32) : 16 + norm * (svgH - 32);
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(' ')
+      : '';
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
@@ -83,6 +109,23 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
               </div>
             </div>
           </div>
+
+          {trendPoints.length >= 2 && (
+            <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: 12, background: 'var(--surface-alt)' }}>
+              <div className="form-label" style={{ marginBottom: 6 }}>
+                Schnitt-Verlauf über das Schuljahr ({trendPoints[0].date} → {trendPoints[trendPoints.length - 1].date})
+              </div>
+              <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 110, display: 'block' }}>
+                <line x1="16" y1={svgH / 2} x2={svgW - 16} y2={svgH / 2} stroke="var(--border-strong)" strokeDasharray="3 3" />
+                <polyline
+                  fill="none"
+                  stroke="var(--primary)"
+                  strokeWidth="2.5"
+                  points={polyPoints}
+                />
+              </svg>
+            </div>
+          )}
 
           <div style={{ border: '1px solid var(--border)', padding: 12, background: 'var(--bg)' }}>
             <div className="form-label" style={{ marginBottom: 10 }}>
