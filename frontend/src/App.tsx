@@ -280,6 +280,35 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleLoadDemoData = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const demoSubjects: Subject[] = [
+      { id: 1, short_name: 'D', full_name: 'Deutsch', teacher: 'Fr. Weber', is_promotion_subject: 1, weighting_mode: '2:1' },
+      { id: 2, short_name: 'E', full_name: 'Englisch', teacher: 'Hr. Fischer', is_promotion_subject: 1, weighting_mode: '2:1' },
+      { id: 3, short_name: 'M', full_name: 'Mathematik', teacher: 'Hr. Bauer', is_promotion_subject: 1, weighting_mode: '2:1' },
+      { id: 4, short_name: 'Ph', full_name: 'Physik', teacher: 'Hr. Klein', is_promotion_subject: 1, weighting_mode: '2:1' },
+      { id: 5, short_name: 'C', full_name: 'Chemie', teacher: 'Fr. Braun', is_promotion_subject: 1, weighting_mode: '1:1' },
+      { id: 6, short_name: 'G', full_name: 'Geschichte', teacher: 'Hr. Huber', is_promotion_subject: 1, weighting_mode: '1:1' },
+      { id: 7, short_name: 'IT', full_name: 'Informationstechnologie', teacher: 'Fr. Lang', is_promotion_subject: 1, weighting_mode: '1:1' },
+      { id: 8, short_name: 'Sm', full_name: 'Sport', teacher: 'Hr. Wolf', is_promotion_subject: 0, weighting_mode: '1:1' },
+    ];
+    const demoGrades: Grade[] = [
+      { id: 101, subject_id: 1, value: 2, weight: 2, type: 'Schulaufgabe', date: today, note: '1. Schulaufgabe Erörterung', semester: '1' },
+      { id: 102, subject_id: 1, value: 3, weight: 1, type: 'Stegreifaufgabe (Ex)', date: today, note: 'Grammatik', semester: '1' },
+      { id: 103, subject_id: 2, value: 2, weight: 2, type: 'Schulaufgabe', date: today, note: 'Unit 1–2', semester: '1' },
+      { id: 104, subject_id: 2, value: 1, weight: 1, type: 'Speaking Test', date: today, note: 'Dialog', semester: '1' },
+      { id: 105, subject_id: 3, value: 5, weight: 2, type: 'Schulaufgabe', date: today, note: 'Quadratische Funktionen', semester: '1' },
+      { id: 106, subject_id: 3, value: 4, weight: 1, type: 'Stegreifaufgabe (Ex)', date: today, note: 'Parabeln', semester: '1' },
+      { id: 107, subject_id: 4, value: 3, weight: 2, type: 'Schulaufgabe', date: today, note: 'Elektrizitätslehre', semester: '1' },
+      { id: 108, subject_id: 5, value: 2, weight: 1, type: 'Kurzarbeit', date: today, note: 'Säuren & Basen', semester: '1' },
+      { id: 109, subject_id: 6, value: 2, weight: 1, type: 'Abfrage / Mündlich', date: today, note: 'Weimarer Republik', semester: '1' },
+      { id: 110, subject_id: 7, value: 1, weight: 1, type: 'Projekt / Präsentation', date: today, note: 'Datenbanken', semester: '1' },
+      { id: 111, subject_id: 8, value: 2, weight: 1, type: 'Mitarbeit / Praktisch', date: today, note: 'Leichtathletik', semester: '1' },
+    ];
+    setSubjects(demoSubjects);
+    setGrades(demoGrades);
+  };
+
   const handleSeedDefaults = async () => {
     if (!user && guestMode) {
       const localDefaults: Subject[] = [
@@ -537,6 +566,26 @@ export const App: React.FC = () => {
     .filter((v): v is number => v !== null);
   const overallAvg = subAvgs.length > 0 ? subAvgs.reduce((a, b) => a + b, 0) / subAvgs.length : null;
   const regStatus = evaluateRegulationStatus(activeProfile.schoolType, scale, subjects, effectiveGrades);
+
+  // Konkreter Handlungstipp für das schwächste gefährdete Vorrückungsfach
+  const riskTip = useMemo(() => {
+    if (scale !== '1-6') return '';
+    let worst: { s: Subject; avg: number; grades: Grade[] } | null = null;
+    for (const s of subjects) {
+      if (!s.is_promotion_subject) continue;
+      const sg = effectiveGrades.filter((g) => g.subject_id === s.id);
+      const a = calcWeightedSubjectAverage(sg, s.weighting_mode || '2:1');
+      if (a !== null && a >= 4.5 && (!worst || a > worst.avg)) {
+        worst = { s, avg: a, grades: sg };
+      }
+    }
+    if (!worst) return '';
+    const simNext = calcWeightedSubjectAverage(
+      [...worst.grades, { id: -1, subject_id: worst.s.id, value: 3, weight: 2, type: 'Schulaufgabe', date: '', note: '' }],
+      worst.s.weighting_mode || '2:1'
+    );
+    return `Tipp: ${worst.s.full_name} liegt bei ${formatAvg(worst.avg)} — mit einer 3 in der nächsten Schulaufgabe (2×) verbesserst du dich auf ca. ${formatAvg(simNext)}.`;
+  }, [subjects, effectiveGrades, scale]);
 
   // Filter & Sort subjects
   const visibleSubjects = subjects
@@ -803,6 +852,11 @@ export const App: React.FC = () => {
               </div>
               <div style={{ fontWeight: 600, fontSize: 12.5 }}>{regStatus.headline}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{regStatus.detail}</div>
+              {riskTip && (
+                <div style={{ fontSize: 11.5, color: 'var(--primary)', marginTop: 2, fontWeight: 500 }}>
+                  {riskTip}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1054,6 +1108,50 @@ export const App: React.FC = () => {
               >
                 <Bell size={12} /> Push
               </button>
+            </div>
+          )}
+
+          {(guestMode || effectiveGrades.length === 0) && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderBottom: '1px solid var(--border)',
+                background: 'var(--primary-soft)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--primary)' }}>
+                Schnellstart in 3 Schritten:
+              </div>
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 }}>
+                <span style={{ color: subjects.length > 0 ? 'var(--good)' : 'var(--text)' }}>
+                  {subjects.length > 0 ? '✓' : '1.'} Fächer anlegen
+                </span>
+                <span style={{ color: effectiveGrades.length > 0 ? 'var(--good)' : 'var(--text)' }}>
+                  {effectiveGrades.length > 0 ? '✓' : '2.'} Erste Note über „+“ eintragen
+                </span>
+                <span style={{ color: overallAvg !== null ? 'var(--good)' : 'var(--text)' }}>
+                  {overallAvg !== null ? '✓' : '3.'} Schnitt & Vorrückungsstatus oben ansehen
+                </span>
+              </div>
+              {guestMode && effectiveGrades.length === 0 && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn-sm btn-primary" onClick={handleLoadDemoData}>
+                    Mit Beispieldaten starten (Demo)
+                  </button>
+                  <button type="button" className="btn-sm" onClick={handleSeedDefaults}>
+                    Nur leere Standardfächer laden
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {subjects.length > 0 && (
+            <div style={{ padding: '6px 14px', borderBottom: '1px solid var(--border)', fontSize: 11.5, color: 'var(--text-muted)', background: 'var(--surface)' }}>
+              <strong>Rechenregel:</strong> {schoolCfg.bigLabel} zählen doppelt (2:1) gegenüber {schoolCfg.smallLabel} (1×). Die Spalte <strong>Zgn.</strong> ist eine unverbindliche Zeugnis-Schätzung.
             </div>
           )}
 
