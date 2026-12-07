@@ -23,6 +23,7 @@ import notificationRoutes from './routes/notifications';
 import backupRoutes from './routes/backup';
 import shareRoutes from './routes/share';
 import feedbackRoutes from './routes/feedback';
+import plannerRoutes from './routes/planner';
 
 initDatabase();
 initWebPush();
@@ -77,6 +78,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/backup', backupRoutes);
 app.use('/api/share', shareRoutes);
 app.use('/api/feedback', feedbackRoutes);
+app.use('/api/planner', plannerRoutes);
 
 // Serve built frontend in production
 const frontendDist = path.resolve(__dirname, '../../frontend/dist');

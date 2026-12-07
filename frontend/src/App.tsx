@@ -5,7 +5,9 @@ import {
   BookOpen,
   Calculator,
   Calendar,
+  CheckSquare,
   ClipboardPaste,
+  Clock,
   Database,
   FileScan,
   FlaskConical,
@@ -54,6 +56,8 @@ import { ProfileModal } from './components/ProfileModal';
 import { TextImportModal } from './components/TextImportModal';
 import { OnboardingTour } from './components/OnboardingTour';
 import { InfoModal } from './components/InfoModal';
+import { TimetableModal } from './components/TimetableModal';
+import { TasksModal, TaskItem } from './components/TasksModal';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -101,6 +105,9 @@ export const App: React.FC = () => {
   // Modals & Tour
   const [tourOpen, setTourOpen] = useState(false);
   const [infoModalOpen, setInfoModalOpen] = useState(false);
+  const [timetableOpen, setTimetableOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const [openTasksCount, setOpenTasksCount] = useState(0);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [textImportOpen, setTextImportOpen] = useState(false);
   const [subjectModal, setSubjectModal] = useState<{ open: boolean; subject: Subject | null }>({
@@ -136,13 +143,15 @@ export const App: React.FC = () => {
 
   const loadData = useCallback(async () => {
     if (!user) return;
-    const [subjRes, evRes] = await Promise.all([
+    const [subjRes, evRes, taskRes] = await Promise.all([
       api<{ subjects: Subject[]; grades: Grade[] }>('/subjects'),
       api<{ events: CalendarEvent[] }>('/calendar/events'),
+      api<{ tasks: TaskItem[] }>('/planner/tasks').catch(() => ({ tasks: [] })),
     ]);
     setSubjects(subjRes.subjects);
     setGrades(subjRes.grades);
     setEvents(evRes.events);
+    setOpenTasksCount(taskRes.tasks.filter((t) => !t.done).length);
   }, [user]);
 
   useEffect(() => {
@@ -482,6 +491,16 @@ export const App: React.FC = () => {
               <span className="hide-mobile">PDF</span>
             </button>
           </div>
+
+          <button type="button" className="topbar-btn" onClick={() => setTimetableOpen(true)}>
+            <Clock size={13} />
+            <span>Stundenplan</span>
+          </button>
+
+          <button type="button" className="topbar-btn" onClick={() => setTasksOpen(true)}>
+            <CheckSquare size={13} />
+            <span>Aufgaben{openTasksCount > 0 ? ` (${openTasksCount})` : ''}</span>
+          </button>
 
           <button type="button" className="topbar-btn" onClick={() => setInfoModalOpen(true)}>
             <BookOpen size={13} />
@@ -1032,6 +1051,18 @@ export const App: React.FC = () => {
 
       {infoModalOpen && (
         <InfoModal schoolCfg={schoolCfg} onClose={() => setInfoModalOpen(false)} />
+      )}
+
+      {timetableOpen && (
+        <TimetableModal subjects={subjects} onClose={() => setTimetableOpen(false)} />
+      )}
+
+      {tasksOpen && (
+        <TasksModal
+          subjects={subjects}
+          onClose={() => setTasksOpen(false)}
+          onChanged={loadData}
+        />
       )}
 
       {profileModalOpen && (

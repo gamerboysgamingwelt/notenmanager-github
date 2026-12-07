@@ -129,6 +129,32 @@ export function initDatabase(): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
     );
+
+    CREATE TABLE IF NOT EXISTS timetable_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      day_of_week INTEGER NOT NULL CHECK(day_of_week BETWEEN 1 AND 5),
+      period INTEGER NOT NULL CHECK(period BETWEEN 1 AND 10),
+      subject_short TEXT NOT NULL,
+      room TEXT NOT NULL DEFAULT '',
+      teacher TEXT NOT NULL DEFAULT '',
+      UNIQUE(user_id, day_of_week, period),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      subject_short TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      due_date TEXT NOT NULL DEFAULT '',
+      priority TEXT NOT NULL DEFAULT 'normal',
+      done INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id);
   `);
 
   // Migrate legacy feedback table if it has the old restrictive CHECK constraint on status
