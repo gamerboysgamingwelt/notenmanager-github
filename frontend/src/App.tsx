@@ -76,6 +76,7 @@ export const App: React.FC = () => {
   }
 
   const [user, setUser] = useState<User | null>(null);
+  const [guestMode, setGuestMode] = useState<boolean>(() => localStorage.getItem('rsnm_guest_mode') === '1');
   const [authChecked, setAuthChecked] = useState(false);
   const [minSplashDone, setMinSplashDone] = useState(false);
 
@@ -317,6 +318,11 @@ export const App: React.FC = () => {
   };
 
   const handleLogout = async () => {
+    if (guestMode) {
+      localStorage.removeItem('rsnm_guest_mode');
+      setGuestMode(false);
+      return;
+    }
     await api('/auth/logout', { method: 'POST' });
     setUser(null);
     setSubjects([]);
@@ -455,9 +461,33 @@ export const App: React.FC = () => {
     );
   }
 
-  if (!user) {
-    return <AuthView onAuth={setUser} />;
+  if (!user && !guestMode) {
+    return (
+      <AuthView
+        onAuth={(u) => {
+          localStorage.removeItem('rsnm_guest_mode');
+          setGuestMode(false);
+          setUser(u);
+        }}
+        onLocalGuest={() => {
+          localStorage.setItem('rsnm_guest_mode', '1');
+          setGuestMode(true);
+        }}
+      />
+    );
   }
+
+  const effectiveUser: User = user || {
+    id: 0,
+    email: 'lokal@browser',
+    name: 'Lokal-Modus',
+    school_class: '',
+    school_year: '2026/2027',
+    share_token: null,
+    notify_3d: 0,
+    notify_1d: 0,
+    notify_day_of: 0,
+  };
 
   // Overall average & regulation status
   const targetSubjects = onlyPromotion
@@ -530,7 +560,7 @@ export const App: React.FC = () => {
             style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', background: '#fff' }}
           />
           <span>Bayern Notenmanager</span>
-          {user.is_admin && (
+          {effectiveUser.is_admin && (
             <span className="topbar-btn active" style={{ fontSize: 10.5, padding: '2px 6px' }}>
               ADMIN / DEV
             </span>
@@ -662,6 +692,26 @@ export const App: React.FC = () => {
       <div className="bavaria-strip" aria-hidden="true" />
 
       <main id="main-content" className="container fade-in">
+        {guestMode && !user && (
+          <div
+            className="alert alert-error"
+            style={{
+              marginBottom: 12,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span>
+              <strong>Lokal-Modus (ohne Account / eigenes Risiko):</strong> Ohne Account gehen Daten bei geleertem Cache oder Gerätewechsel mit sehr hoher Wahrscheinlichkeit verloren!
+            </span>
+            <button type="button" className="btn-sm btn-primary" onClick={handleLogout}>
+              Jetzt Account erstellen / Einloggen
+            </button>
+          </div>
+        )}
         {simMode && (
           <div
             className="alert alert-warn"
@@ -1262,7 +1312,7 @@ export const App: React.FC = () => {
         </section>
       </main>
 
-      <FeedbackFooter isAdmin={Boolean(user.is_admin)} />
+      <FeedbackFooter isAdmin={Boolean(effectiveUser.is_admin)} />
       <CookieBanner />
 
       {/* Modals */}
@@ -1345,7 +1395,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      {settingsModal.open && (
+      {settingsModal.open && user && (
         <SettingsModal
           user={user}
           subjects={subjects}

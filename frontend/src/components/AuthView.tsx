@@ -5,9 +5,10 @@ import { GradingScale, SchoolProfile, SchoolTypeId, User } from '../types';
 
 interface Props {
   onAuth: (user: User) => void;
+  onLocalGuest?: () => void;
 }
 
-export const AuthView: React.FC<Props> = ({ onAuth }) => {
+export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -376,6 +377,24 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
                 Google (Coming soon)
               </button>
             </div>
+            {onLocalGuest && (
+              <button
+                type="button"
+                className="btn-sm"
+                style={{ marginTop: 6, color: 'var(--text-muted)', fontSize: 11.5 }}
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Achtung: Ohne Account werden deine Noten nur lokal im Browser-Cache gespeichert. Bei geleertem Cache, privatem Modus oder Gerätewechsel gehen deine Daten mit sehr hoher Wahrscheinlichkeit verloren! Trotzdem auf eigenes Risiko fortfahren?'
+                    )
+                  ) {
+                    onLocalGuest();
+                  }
+                }}
+              >
+                Ohne Account fortfahren (nur lokal, auf eigenes Risiko)
+              </button>
+            )}
           </div>
         </div>
       </div>
