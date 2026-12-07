@@ -1,9 +1,16 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { db } from '../db/database';
 import { AuthRequest, isAdminEmail, optionalAuth, requireAuth } from '../middleware/auth';
 
 const router = Router();
+
+const feedbackPostLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: 'Zu viele Einsendungen. Bitte kurz warten.' },
+});
 
 const feedbackSchema = z.object({
   category: z.enum(['Vorschlag', 'Bug-Report']),
@@ -21,7 +28,7 @@ router.get('/', (_req, res) => {
   res.json({ items });
 });
 
-router.post('/', optionalAuth, async (req: AuthRequest, res) => {
+router.post('/', feedbackPostLimiter, optionalAuth, async (req: AuthRequest, res) => {
   const parsed = feedbackSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.errors[0]?.message || 'Ungültige Eingaben' });

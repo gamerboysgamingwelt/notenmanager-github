@@ -41,7 +41,16 @@ export const BAVARIAN_SUBJECT_PRESETS: Array<{
   { short_name: 'Ku', full_name: 'Kunst', is_promotion_subject: true },
   { short_name: 'Mu', full_name: 'Musik', is_promotion_subject: true },
   { short_name: 'We', full_name: 'Werken', is_promotion_subject: true },
-  { short_name: 'Sm', full_name: 'Sport', is_promotion_subject: false },
+  { short_name: 'EG', full_name: 'Ernährung und Gesundheit', is_promotion_subject: true },
+  { short_name: 'Soz', full_name: 'Sozialwesen', is_promotion_subject: true },
+  { short_name: 'Sm', full_name: 'Sport (männlich)', is_promotion_subject: false },
+  { short_name: 'Sw', full_name: 'Sport (weiblich)', is_promotion_subject: false },
+  { short_name: 'Spn', full_name: 'Spanisch (Wahlfach)', is_promotion_subject: false },
+  { short_name: 'Ts', full_name: 'Tschechisch (Wahlfach)', is_promotion_subject: false },
+  { short_name: 'Rob', full_name: 'Robotik / Informatik (Wahlfach)', is_promotion_subject: false },
+  { short_name: 'Th', full_name: 'Theater / Schulspiel (Wahlfach)', is_promotion_subject: false },
+  { short_name: 'Chor', full_name: 'Chor / Schulband (Wahlfach)', is_promotion_subject: false },
+  { short_name: 'SSD', full_name: 'Schulsanitätsdienst (Wahlfach)', is_promotion_subject: false },
 ];
 
 export function calcSubjectAverage(grades: Grade[]): number | null {

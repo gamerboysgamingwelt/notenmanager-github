@@ -101,12 +101,38 @@ function normalizeUrl(url: string): string {
   return trimmed;
 }
 
+function isSafeExternalUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    if (!['http:', 'https:'].includes(u.protocol)) return false;
+    const host = u.hostname.toLowerCase();
+    // Block localhost, internal Docker service names (no dot), and private/link-local IP ranges (SSRF protection)
+    if (
+      !host.includes('.') ||
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      /^127\./.test(host) ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      host === '0.0.0.0' ||
+      host === '::1'
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function testIcalUrl(url: string): Promise<{ ok: boolean; count: number; error?: string }> {
   try {
     const normalized = normalizeUrl(url);
-    const parsed = new URL(normalized);
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
-      return { ok: false, count: 0, error: 'Nur HTTP/HTTPS oder webcal:// URLs sind erlaubt.' };
+    if (!isSafeExternalUrl(normalized)) {
+      return { ok: false, count: 0, error: 'Ungültige oder nicht erlaubte externe Kalender-URL.' };
     }
 
     const data = await ical.async.fromURL(normalized);
@@ -124,6 +150,9 @@ export async function syncFeed(feed: IcalFeedRow): Promise<{ synced: number; err
   }
   try {
     const normalized = normalizeUrl(feed.url);
+    if (!isSafeExternalUrl(normalized)) {
+      return { synced: 0, error: 'Ungültige externe URL blockiert.' };
+    }
     const data = await ical.async.fromURL(normalized);
     const events = Object.values(data).filter(
       (item): item is VEvent => Boolean(item && item.type === 'VEVENT' && item.start)
