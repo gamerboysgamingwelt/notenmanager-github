@@ -1,5 +1,4 @@
-const CACHE_NAME = 'bayern-notenmanager-v2';
-const OFFLINE_API_PATHS = ['/api/subjects', '/api/calendar/events', '/api/planner/timetable', '/api/planner/tasks'];
+const CACHE_NAME = 'bayern-notenmanager-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -21,10 +20,10 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  const isCacheableApi = OFFLINE_API_PATHS.some((p) => url.pathname === p);
-  const isSameOriginAsset = url.origin === self.location.origin && !url.pathname.startsWith('/api/');
-
-  if (!isCacheableApi && !isSameOriginAsset) return;
+  // NEVER cache /api/* or /auth/* responses so user data is strictly isolated per session
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) {
+    return;
+  }
 
   event.respondWith(
     fetch(req)
