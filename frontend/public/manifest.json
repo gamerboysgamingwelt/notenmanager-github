@@ -1,11 +1,11 @@
 {
-  "name": "Realschul-Notenmanager",
-  "short_name": "Notenmanager",
-  "description": "Notenmanager für die bayerische Realschule mit Schulmanager-Online iCal-Sync",
+  "name": "Bayern Notenmanager",
+  "short_name": "Bayern Noten",
+  "description": "Notenmanager für alle bayerischen Schularten mit iCal-Sync & Push-Erinnerungen",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d0f12",
-  "theme_color": "#0d0f12",
+  "background_color": "#f4f6f9",
+  "theme_color": "#005a9e",
   "icons": [
     {
       "src": "/icon.svg",

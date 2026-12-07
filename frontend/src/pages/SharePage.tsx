@@ -50,8 +50,8 @@ export const SharePage: React.FC<{ token: string }> = ({ token }) => {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span>REALSCHUL-NOTENMANAGER</span>
-          <span className="brand-tag mono">FREIGABE (NUR LESEN)</span>
+          <span>Bayern Notenmanager</span>
+          <span className="topbar-btn">Freigabe (Nur Lesen)</span>
         </div>
         <div className="mono" style={{ fontSize: 12 }}>
           {data.owner.name} {data.owner.school_class && `· ${data.owner.school_class}`} · {data.owner.school_year}

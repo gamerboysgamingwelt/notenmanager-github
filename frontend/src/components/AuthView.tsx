@@ -58,10 +58,9 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
   return (
     <div className="auth-wrapper">
       <div className="auth-card">
-        <div className="panel-header">
+        <div className="panel-header" style={{ background: 'var(--primary)', color: '#fff' }}>
           <div className="brand">
-            <span>REALSCHUL-NOTENMANAGER</span>
-            <span className="brand-tag mono">BY</span>
+            <span>Bayern Notenmanager</span>
           </div>
         </div>
         <div className="panel-body">

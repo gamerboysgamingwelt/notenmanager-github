@@ -361,7 +361,7 @@ export const App: React.FC = () => {
       {/* Straffe Top-Leiste in Bayerisch-Blau (#005a9e) */}
       <header className="topbar" data-tour="topbar">
         <div className="brand">
-          <span>Bayerischer Notenmanager</span>
+          <span>Bayern Notenmanager</span>
           <button
             type="button"
             className="topbar-btn"
