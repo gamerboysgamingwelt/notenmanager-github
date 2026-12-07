@@ -20,6 +20,8 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
   const [branch3b, setBranch3b] = useState<'We' | 'EG' | 'Ku' | 'Soz'>('We');
   const [religion, setReligion] = useState<'K' | 'Ev' | 'Eth'>('K');
   const [sport, setSport] = useState<'Sm' | 'Sw'>('Sm');
+  const [storageChoice, setStorageChoice] = useState<'server' | 'local'>('server');
+  const [dsgvoAccepted, setDsgvoAccepted] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -275,6 +277,55 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
                 placeholder="Mindestens 6 Zeichen"
               />
             </div>
+
+            {mode === 'register' && (
+              <div
+                style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: 10,
+                  background: 'var(--surface-alt)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div className="form-label">Wo sollen deine Noten gespeichert werden?</div>
+                <label className="checkbox-row" style={{ alignItems: 'flex-start' }}>
+                  <input
+                    type="radio"
+                    name="storageChoice"
+                    checked={storageChoice === 'server'}
+                    onChange={() => setStorageChoice('server')}
+                    style={{ marginTop: 2 }}
+                  />
+                  <span style={{ fontSize: 12 }}>
+                    <strong>Sicher auf dem Server (empfohlen)</strong> — geräteübergreifend auf Handy & PC, Passwort mit bcrypt gehasht, jederzeit per 1-Klick löschbar.
+                  </span>
+                </label>
+                <label className="checkbox-row" style={{ alignItems: 'flex-start' }}>
+                  <input
+                    type="radio"
+                    name="storageChoice"
+                    checked={storageChoice === 'local'}
+                    onChange={() => setStorageChoice('local')}
+                    style={{ marginTop: 2 }}
+                  />
+                  <span style={{ fontSize: 12 }}>
+                    <strong>Lokal im Browser-Cache</strong> — Backup jederzeit als JSON exportierbar (nur auf diesem Gerät).
+                  </span>
+                </label>
+                <label className="checkbox-row" style={{ marginTop: 4, fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  <input
+                    type="checkbox"
+                    required
+                    checked={dsgvoAccepted}
+                    onChange={(e) => setDsgvoAccepted(e.target.checked)}
+                  />
+                  <span>Ich stimme der DSGVO-konformen Speicherung meiner Noten (ohne Tracking/Werbung) zu.</span>
+                </label>
+              </div>
+            )}
 
             <button type="submit" className="btn-primary" disabled={loading} style={{ marginTop: 6 }}>
               {loading ? 'Bitte warten...' : mode === 'login' ? 'Einloggen' : 'Account & Fächer erstellen'}
