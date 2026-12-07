@@ -1,29 +1,29 @@
 :root {
-  --bg: #f4f6f9;
+  --bg: #f1f5f9;
   --surface: #ffffff;
   --surface-alt: #f8fafc;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text: #1e293b;
-  --text-muted: #64748b;
-  --primary: #005a9e;
-  --primary-hover: #00477d;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --primary: #164e87;
+  --primary-hover: #0f3a66;
   --primary-soft: #eff6ff;
 
-  --good: #15803d;
+  --good: #166534;
   --good-bg: #dcfce7;
   --good-border: #86efac;
 
-  --mid: #b45309;
-  --mid-bg: #fef3c7;
-  --mid-border: #fcd34d;
+  --mid: #854d0e;
+  --mid-bg: #fef9c3;
+  --mid-border: #fde047;
 
-  --bad: #b91c1c;
+  --bad: #991b1b;
   --bad-bg: #fee2e2;
   --bad-border: #fca5a5;
 
-  --radius: 5px;
-  --radius-sm: 4px;
+  --radius: 3px;
+  --radius-sm: 2px;
 }
 
 * {
@@ -132,23 +132,23 @@ button:disabled {
 .topbar {
   background: var(--primary);
   color: #ffffff;
-  padding: 0 16px;
-  min-height: 52px;
+  padding: 0 14px;
+  min-height: 46px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
-  border-bottom: 1px solid #00467a;
+  border-bottom: 1px solid #0f3a66;
+  box-shadow: none;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-weight: 700;
-  font-size: 14.5px;
-  letter-spacing: -0.01em;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
 }
 
 .topbar-btn {
@@ -222,19 +222,24 @@ button:disabled {
   flex: 1;
 }
 
-/* 3-Column Dashboard Cards with 3px left accent */
+/* 3-Column Connected Administrative Status Strip */
 .dash-cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-bottom: 16px;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  overflow: hidden;
 }
 
 .dash-card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: none;
   border-left: 3px solid var(--primary);
-  border-radius: var(--radius);
+  border-radius: 0;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -322,7 +327,7 @@ button:disabled {
 .subject-table th,
 .subject-table td {
   border-bottom: 1px solid var(--border);
-  padding: 8px 10px;
+  padding: 6px 9px;
   text-align: left;
   vertical-align: middle;
 }
@@ -330,7 +335,7 @@ button:disabled {
 .subject-table th {
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   color: var(--text-muted);
   background: var(--surface-alt);
   font-weight: 600;
@@ -341,8 +346,16 @@ button:disabled {
   border-bottom: none;
 }
 
-.subject-table tbody tr:hover {
+.subject-table tbody tr:nth-child(even) {
   background: #f8fafc;
+}
+
+.subject-table tbody tr:nth-child(odd) {
+  background: #ffffff;
+}
+
+.subject-table tbody tr:hover {
+  background: #eff6ff;
 }
 
 /* Grade Badges */
