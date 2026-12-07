@@ -119,6 +119,9 @@ export async function testIcalUrl(url: string): Promise<{ ok: boolean; count: nu
 }
 
 export async function syncFeed(feed: IcalFeedRow): Promise<{ synced: number; error?: string }> {
+  if (feed.url.startsWith('manual://')) {
+    return { synced: 0 };
+  }
   try {
     const normalized = normalizeUrl(feed.url);
     const data = await ical.async.fromURL(normalized);

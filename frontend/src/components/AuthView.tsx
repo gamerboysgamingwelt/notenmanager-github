@@ -101,6 +101,7 @@ export const AuthView: React.FC<Props> = ({ onAuth }) => {
             <span>Bayern Notenmanager</span>
           </div>
         </div>
+        <div className="bavaria-strip" aria-hidden="true" />
         <div className="panel-body">
           <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
             <button

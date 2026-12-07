@@ -130,4 +130,49 @@ router.get('/events', requireAuth, (req: AuthRequest, res) => {
   res.json({ events });
 });
 
+const manualExamSchema = z.object({
+  title: z.string().min(1, 'Titel erforderlich').max(120),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum YYYY-MM-DD'),
+  subject_hint: z.string().max(20).optional().default(''),
+});
+
+router.post('/manual-exam', requireAuth, (req: AuthRequest, res) => {
+  const parsed = manualExamSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Ungültige Prüfungsdaten' });
+    return;
+  }
+
+  const userId = req.user!.id;
+  let manualFeed = db
+    .prepare("SELECT id FROM ical_feeds WHERE user_id = ? AND url = 'manual://local'")
+    .get(userId) as { id: number } | undefined;
+
+  if (!manualFeed) {
+    const fInfo = db
+      .prepare(
+        `INSERT INTO ical_feeds (user_id, label, url, category, color)
+         VALUES (?, 'Manuelle Prüfungen', 'manual://local', 'Prüfungen', '#dc2626')`
+      )
+      .run(userId);
+    manualFeed = { id: Number(fInfo.lastInsertRowid) };
+  }
+
+  const uid = `manual-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const startDate = `${parsed.data.date}T08:00:00`;
+  db.prepare(
+    `INSERT INTO calendar_events
+      (feed_id, user_id, uid, title, description, location, start_date, end_date, all_day, category, color, is_exam, subject_hint)
+     VALUES (?, ?, ?, ?, '', '', ?, NULL, 1, 'Manuell', '#dc2626', 1, ?)`
+  ).run(manualFeed.id, userId, uid, parsed.data.title.trim(), startDate, parsed.data.subject_hint.trim());
+
+  res.status(201).json({ ok: true });
+});
+
+router.delete('/events/:id', requireAuth, (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM calendar_events WHERE id = ? AND user_id = ?').run(id, req.user!.id);
+  res.json({ ok: true });
+});
+
 export default router;

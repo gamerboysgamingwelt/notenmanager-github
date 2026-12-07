@@ -610,6 +610,15 @@ button:disabled {
   align-items: center;
   justify-content: center;
   padding: 16px;
+  background-color: var(--bg);
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 136, 206, 0.055) 0px,
+      rgba(0, 136, 206, 0.055) 24px,
+      transparent 24px,
+      transparent 48px
+    );
 }
 
 .auth-card {

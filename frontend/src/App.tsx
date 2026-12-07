@@ -158,6 +158,10 @@ export const App: React.FC = () => {
   });
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [examCalcOpen, setExamCalcOpen] = useState(false);
+  const [manualExamOpen, setManualExamOpen] = useState(false);
+  const [meSubject, setMeSubject] = useState('');
+  const [meTitle, setMeTitle] = useState('');
+  const [meDate, setMeDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [settingsModal, setSettingsModal] = useState<{
     open: boolean;
     tab: 'profile' | 'push' | 'backup' | 'share';
@@ -751,12 +755,77 @@ export const App: React.FC = () => {
           <div className="dash-card accent-exam">
             <div className="dash-card-header">
               <span>Anstehende Leistungsnachweise</span>
-              <span className="badge badge-exam num">{upcomingExams.length}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <span className="badge badge-exam num">{upcomingExams.length}</span>
+                <button
+                  type="button"
+                  className="btn-sm"
+                  title="Prüfung manuell eintragen"
+                  onClick={() => {
+                    setManualExamOpen((v) => !v);
+                    if (!meSubject && subjects[0]) setMeSubject(subjects[0].short_name);
+                  }}
+                >
+                  <Plus size={11} /> Prüfung
+                </button>
+              </div>
             </div>
             <div className="dash-card-body">
+              {manualExamOpen && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!meTitle.trim() || !meDate) return;
+                    await api('/calendar/manual-exam', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        subject_hint: meSubject,
+                        title: meTitle,
+                        date: meDate,
+                      }),
+                    });
+                    setMeTitle('');
+                    setManualExamOpen(false);
+                    await loadData();
+                  }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}
+                >
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <select value={meSubject} onChange={(e) => setMeSubject(e.target.value)} style={{ width: 74 }}>
+                      <option value="">Fach</option>
+                      {subjects.map((s) => (
+                        <option key={s.id} value={s.short_name}>
+                          {s.short_name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      required
+                      value={meTitle}
+                      onChange={(e) => setMeTitle(e.target.value)}
+                      placeholder="z. B. 2. Schulaufgabe"
+                      style={{ flex: 1, minWidth: 100 }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <input
+                      type="date"
+                      required
+                      className="num"
+                      value={meDate}
+                      onChange={(e) => setMeDate(e.target.value)}
+                      style={{ flex: 1 }}
+                    />
+                    <button type="submit" className="btn-sm btn-primary">
+                      Speichern
+                    </button>
+                  </div>
+                </form>
+              )}
+
               {upcomingExams.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Aktuell keine anstehenden Prüfungen im Kalender.
+                  Aktuell keine anstehenden Prüfungen im Kalender. Nutze oben <strong>+ Prüfung</strong> als Fallback.
                 </div>
               ) : (
                 <div className="mini-event-list">
