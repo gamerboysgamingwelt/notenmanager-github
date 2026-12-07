@@ -229,7 +229,7 @@ export function getKippeInfo(
     const better = Math.floor(val);
     return {
       isKippe: true,
-      hint: `Kippt bei ,50 auf ${better + 1} — mit einer ${better} sicher auf ${better}`,
+      hint: `Knapp an ,50 (pädagogisches Ermessen der Lehrkraft) — mit einer ${better} sicher auf ${better}`,
     };
   }
   return { isKippe: false, hint: '' };
@@ -316,12 +316,19 @@ export function evaluateRegulationStatus(
   // Standard 1-6 Bavarian RSO / GSO / MSO / BSO check
   const fives = avgs.filter((x) => Math.round(x.avg) === 5).length;
   const sixes = avgs.filter((x) => Math.round(x.avg) === 6).length;
+  const ones = avgs.filter((x) => Math.round(x.avg) === 1).length;
+  const twos = avgs.filter((x) => Math.round(x.avg) === 2).length;
+  const hasAusgleich = ones >= 1 || twos >= 2;
 
   if (sixes >= 1 || fives >= 2) {
     return {
       level: 'bad',
       headline: `${cfg.regulation}: Vorrückung gefährdet`,
-      detail: `${fives}× Note 5, ${sixes}× Note 6 in Vorrückungsfächern.`,
+      detail: `${fives}× Note 5, ${sixes}× Note 6 in Vorrückungsfächern.${
+        hasAusgleich && (fives === 2 || sixes === 1)
+          ? ' Hinweis: Ggf. Notenausgleich möglich (mind. 1× Note 1 oder 2× Note 2 vorhanden).'
+          : ''
+      }`,
     };
   }
   if (fives === 1) {

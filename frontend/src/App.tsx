@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Bell,
+  BookOpen,
   Calculator,
   Calendar,
   ClipboardPaste,
@@ -52,6 +53,7 @@ import { StatsModal } from './components/StatsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { TextImportModal } from './components/TextImportModal';
 import { OnboardingTour } from './components/OnboardingTour';
+import { InfoModal } from './components/InfoModal';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -97,6 +99,7 @@ export const App: React.FC = () => {
 
   // Modals & Tour
   const [tourOpen, setTourOpen] = useState(false);
+  const [infoModalOpen, setInfoModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [textImportOpen, setTextImportOpen] = useState(false);
   const [subjectModal, setSubjectModal] = useState<{ open: boolean; subject: Subject | null }>({
@@ -464,6 +467,11 @@ export const App: React.FC = () => {
               <span className="hide-mobile">PDF</span>
             </button>
           </div>
+
+          <button type="button" className="topbar-btn" onClick={() => setInfoModalOpen(true)}>
+            <BookOpen size={13} />
+            <span>Infos</span>
+          </button>
 
           <button type="button" className="topbar-btn" onClick={() => setTourOpen(true)}>
             <HelpCircle size={13} />
@@ -1000,6 +1008,10 @@ export const App: React.FC = () => {
         schoolCfg={schoolCfg}
         onClose={() => setTourOpen(false)}
       />
+
+      {infoModalOpen && (
+        <InfoModal schoolCfg={schoolCfg} onClose={() => setInfoModalOpen(false)} />
+      )}
 
       {profileModalOpen && (
         <ProfileModal
