@@ -155,6 +155,22 @@ export function initDatabase(): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id);
+
+    CREATE TABLE IF NOT EXISTS oauth_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      provider TEXT NOT NULL CHECK(provider IN ('discord', 'google')),
+      provider_id TEXT NOT NULL,
+      display_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(provider, provider_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_sync_data (
+      user_id INTEGER PRIMARY KEY,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES oauth_users(id) ON DELETE CASCADE
+    );
   `);
 
   // Migrate legacy feedback table if it has the old restrictive CHECK constraint on status

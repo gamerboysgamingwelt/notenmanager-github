@@ -728,6 +728,70 @@ button:disabled {
   }
 }
 
+/* Mobile-Tabelle (< 640px) ohne horizontales Scrollen */
+@media (max-width: 640px) {
+  .table-wrap {
+    overflow-x: visible;
+  }
+  .subject-table thead {
+    display: none;
+  }
+  .subject-table,
+  .subject-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .subject-table tbody tr:not(.quick-add-row) {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .subject-table tbody tr:not(.quick-add-row) td {
+    border: none;
+    padding: 0;
+  }
+  /* Col 1: Fachname (row 1, col 1) */
+  .subject-table tbody tr:not(.quick-add-row) td:nth-child(1) {
+    grid-column: 1 / 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  /* Col 4: Schnitt (row 1, col 2) */
+  .subject-table tbody tr:not(.quick-add-row) td:nth-child(4) {
+    grid-column: 2 / 3;
+    grid-row: 1;
+    text-align: right;
+  }
+  /* Col 5: Zeugnisnote (hidden into col 2 or shown inline) -> put col 6 Actions in row 1 col 3 */
+  .subject-table tbody tr:not(.quick-add-row) td:nth-child(5) {
+    display: none;
+  }
+  .subject-table tbody tr:not(.quick-add-row) td:nth-child(6) {
+    grid-column: 3 / 4;
+    grid-row: 1;
+  }
+  /* Col 2 & 3: Große & Kleine Noten-Badges wrap cleanly underneath */
+  .subject-table tbody tr:not(.quick-add-row) td:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .subject-table tbody tr:not(.quick-add-row) td:nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .subject-table tbody tr.quick-add-row {
+    display: block;
+    width: 100%;
+  }
+  .subject-table tbody tr.quick-add-row td {
+    display: block;
+    width: 100%;
+  }
+}
+
 /* Splash / Loading Animation with Bavarian Lion Logo */
 .splash-screen {
   min-height: 100vh;
@@ -814,8 +878,20 @@ button:disabled {
   left: 8px;
 }
 
+[data-font='large'] {
+  font-size: 115%;
+}
 [data-font='large'] body {
-  font-size: 16px;
+  font-size: 15.5px;
+  zoom: 1.09;
+}
+
+[data-font='xlarge'] {
+  font-size: 130%;
+}
+[data-font='xlarge'] body {
+  font-size: 17px;
+  zoom: 1.18;
 }
 
 [data-contrast='high'] {

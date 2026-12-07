@@ -9,6 +9,7 @@ import {
   CheckSquare,
   ClipboardPaste,
   Clock,
+  Cloud,
   Database,
   FileScan,
   FlaskConical,
@@ -61,6 +62,7 @@ import { TimetableModal } from './components/TimetableModal';
 import { TasksModal, TaskItem } from './components/TasksModal';
 import { CookieBanner } from './components/CookieBanner';
 import { ExamCalcModal } from './components/ExamCalcModal';
+import { CloudSyncModal, SyncStatus } from './components/CloudSyncModal';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -89,8 +91,18 @@ export const App: React.FC = () => {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
 
   // UI Controls
-  const [largeFont, setLargeFont] = useState<boolean>(() => localStorage.getItem('rsnm_a11y_font') === 'large');
+  const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>(() => {
+    const saved = localStorage.getItem('rsnm_a11y_font');
+    return saved === 'large' || saved === 'xlarge' ? saved : 'normal';
+  });
   const [highContrast, setHighContrast] = useState<boolean>(() => localStorage.getItem('rsnm_a11y_contrast') === 'high');
+  const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>({
+    authenticated: false,
+    providers: { discord: false, google: false },
+    data: null,
+    updated_at: null,
+  });
   const [semester, setSemester] = useState<SemesterFilter>('all');
   const [simMode, setSimMode] = useState(false);
   const [onlyPromotion, setOnlyPromotion] = useState(true);
@@ -141,9 +153,38 @@ export const App: React.FC = () => {
   }>({ open: false, tab: 'profile' });
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-font', largeFont ? 'large' : 'normal');
-    localStorage.setItem('rsnm_a11y_font', largeFont ? 'large' : 'normal');
-  }, [largeFont]);
+    document.documentElement.setAttribute('data-font', fontScale);
+    localStorage.setItem('rsnm_a11y_font', fontScale);
+  }, [fontScale]);
+
+  const refreshSyncStatus = useCallback(async () => {
+    try {
+      const st = await api<SyncStatus>('/sync');
+      setSyncStatus(st);
+    } catch {
+      // ignore if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshSyncStatus();
+    if (window.location.search.includes('sync_connected=')) {
+      setCloudSyncOpen(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [refreshSyncStatus]);
+
+  // Debounced auto-sync (1.5s) when OAuth Cloud-Sync is connected
+  useEffect(() => {
+    if (!syncStatus.authenticated) return;
+    const t = setTimeout(() => {
+      api('/sync', {
+        method: 'PUT',
+        body: JSON.stringify({ data: { profiles, activeId } }),
+      }).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [profiles, activeId, syncStatus.authenticated]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-contrast', highContrast ? 'high' : 'normal');
@@ -328,24 +369,40 @@ export const App: React.FC = () => {
     return all.filter((g) => (g.semester || '1') === semester);
   }, [grades, simGrades, simMode, semester]);
 
-  // Deduplicated upcoming iCal events & exams
+  // Deduplicated upcoming iCal events & exams (local Europe/Berlin date >= today 00:00)
   const { upcomingEvents, upcomingExams } = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const seen = new Set<string>();
-    const deduped: CalendarEvent[] = [];
+    const todayLocal = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Berlin',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    const seenEvents = new Set<string>();
+    const seenExams = new Set<string>();
+    const evList: CalendarEvent[] = [];
+    const exList: CalendarEvent[] = [];
 
     for (const ev of events) {
-      if (new Date(ev.start_date) < today) continue;
-      const key = `${ev.start_date.slice(0, 10)}|${ev.title.trim().toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      deduped.push(ev);
+      const evDay = ev.start_date.slice(0, 10);
+      if (evDay < todayLocal) continue;
+
+      if (ev.is_exam) {
+        const examKey = `${evDay}|${(ev.subject_hint || ev.title).trim().toLowerCase()}`;
+        if (seenExams.has(examKey)) continue;
+        seenExams.add(examKey);
+        exList.push(ev);
+      } else {
+        const evKey = `${evDay}|${ev.title.trim().toLowerCase()}`;
+        if (seenEvents.has(evKey)) continue;
+        seenEvents.add(evKey);
+        evList.push(ev);
+      }
     }
 
     return {
-      upcomingEvents: deduped.filter((e) => !e.is_exam).slice(0, 6),
-      upcomingExams: deduped.filter((e) => Boolean(e.is_exam)).slice(0, 6),
+      upcomingEvents: evList.slice(0, 6),
+      upcomingExams: exList.slice(0, 6),
     };
   }, [events]);
 
@@ -528,12 +585,24 @@ export const App: React.FC = () => {
 
           <button
             type="button"
-            className={`topbar-btn ${largeFont ? 'active' : ''}`}
-            onClick={() => setLargeFont((v) => !v)}
-            title="Große Schrift umschalten (Barrierefreiheit)"
-            aria-label="Große Schrift umschalten"
+            className={`topbar-btn ${syncStatus.authenticated ? 'active' : ''}`}
+            onClick={() => setCloudSyncOpen(true)}
+            title="Optionaler Cloud-Sync (Discord / Google)"
           >
-            A+
+            <Cloud size={13} />
+            <span>Cloud-Sync ({syncStatus.authenticated ? 'Sync' : 'Lokal'})</span>
+          </button>
+
+          <button
+            type="button"
+            className={`topbar-btn ${fontScale !== 'normal' ? 'active' : ''}`}
+            onClick={() =>
+              setFontScale((v) => (v === 'normal' ? 'large' : v === 'large' ? 'xlarge' : 'normal'))
+            }
+            title="Schriftgröße umschalten: Normal / Groß / Sehr groß"
+            aria-label="Schriftgröße umschalten"
+          >
+            {fontScale === 'normal' ? 'A+' : fontScale === 'large' ? 'A++' : 'A'}
           </button>
 
           <button
@@ -1202,6 +1271,27 @@ export const App: React.FC = () => {
           scale={scale}
           schoolCfg={schoolCfg}
           onClose={() => setExamCalcOpen(false)}
+        />
+      )}
+
+      {cloudSyncOpen && (
+        <CloudSyncModal
+          syncStatus={syncStatus}
+          onUploadLocal={async () => {
+            await api('/sync', {
+              method: 'PUT',
+              body: JSON.stringify({ data: { profiles, activeId } }),
+            });
+          }}
+          onApplyCloud={(cloudData) => {
+            const p = cloudData.profiles as SchoolProfile[] | undefined;
+            const aid = cloudData.activeId as string | undefined;
+            if (Array.isArray(p) && p.length > 0) {
+              handleSaveProfiles(p, aid || p[0].id);
+            }
+          }}
+          onRefreshStatus={refreshSyncStatus}
+          onClose={() => setCloudSyncOpen(false)}
         />
       )}
     </div>

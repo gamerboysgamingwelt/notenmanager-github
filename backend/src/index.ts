@@ -24,6 +24,7 @@ import backupRoutes from './routes/backup';
 import shareRoutes from './routes/share';
 import feedbackRoutes from './routes/feedback';
 import plannerRoutes from './routes/planner';
+import { oauthRouter, syncApiRouter } from './routes/oauthSync';
 
 initDatabase();
 initWebPush();
@@ -79,6 +80,8 @@ app.use('/api/backup', backupRoutes);
 app.use('/api/share', shareRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/planner', plannerRoutes);
+app.use('/api/sync', syncApiRouter);
+app.use('/auth', oauthRouter);
 
 // Serve built frontend in production
 const frontendDist = path.resolve(__dirname, '../../frontend/dist');

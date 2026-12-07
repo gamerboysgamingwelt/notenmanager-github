@@ -13,21 +13,24 @@ export interface IcalFeedRow {
   created_at: string;
 }
 
-const EXAM_KEYWORDS = [
-  'schulaufgabe',
-  'kurzarbeit',
-  'stegreifaufgabe',
-  'ex',
-  'prüfung',
-  'pruefung',
-  'klausur',
-  'test',
-  'klassenarbeit',
-  'nachschreib',
-  'sa ',
-  ' ka ',
-  'abschl',
-  'referat',
+const EXAM_REGEXES: RegExp[] = [
+  /schulaufgabe/i,
+  /\bsa\b/i,
+  /klassenarbeit/i,
+  /kurzarbeit/i,
+  /\bka\b/i,
+  /stegreifaufgabe/i,
+  /\bex\b/i,
+  /leistungsnachweis/i,
+  /\bln\b/i,
+  /mündlich|muendlich/i,
+  /speaking/i,
+  /\btest\b/i,
+  /prüfung|pruefung/i,
+  /referat/i,
+  /klausur/i,
+  /nachschreib/i,
+  /abschluss/i,
 ];
 
 const KNOWN_SUBJECTS: Array<{ short: string; patterns: RegExp[] }> = [
@@ -54,10 +57,30 @@ const KNOWN_SUBJECTS: Array<{ short: string; patterns: RegExp[] }> = [
   { short: 'HE', patterns: [/\bhaushalt\b/i, /\bernährung\b/i, /\bHE\b/] },
 ];
 
-function detectIsExam(title: string, description: string, feedCategory: string): boolean {
-  if (/prüf|exam|schulaufgabe|arbeit/i.test(feedCategory)) return true;
-  const hay = `${title} ${description}`.toLowerCase();
-  return EXAM_KEYWORDS.some((kw) => hay.includes(kw));
+function detectIsExam(
+  title: string,
+  description: string,
+  categories: string,
+  feedCategory: string
+): boolean {
+  const hay = `${title} ${description} ${categories} ${feedCategory}`;
+  return EXAM_REGEXES.some((re) => re.test(hay));
+}
+
+function formatIcalDate(raw: Date, isAllDay: boolean): string {
+  if (isAllDay) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Berlin',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(raw);
+    const y = parts.find((p) => p.type === 'year')?.value || '2026';
+    const m = parts.find((p) => p.type === 'month')?.value || '01';
+    const d = parts.find((p) => p.type === 'day')?.value || '01';
+    return `${y}-${m}-${d}T00:00:00`;
+  }
+  return raw.toISOString();
 }
 
 function detectSubjectHint(title: string, description: string): string {
@@ -120,10 +143,21 @@ export async function syncFeed(feed: IcalFeedRow): Promise<{ synced: number; err
         const title = typeof ev.summary === 'string' ? ev.summary.trim() : 'Ohne Titel';
         const description = typeof ev.description === 'string' ? ev.description.trim() : '';
         const location = typeof ev.location === 'string' ? ev.location.trim() : '';
-        const uid = ev.uid || `${feed.id}-${startDate.toISOString()}-${title}`;
+        const rawCats = (ev as unknown as { categories?: string | string[] }).categories;
+        const categories = Array.isArray(rawCats)
+          ? rawCats.join(' ')
+          : typeof rawCats === 'string'
+          ? rawCats
+          : '';
         const allDay = ev.datetype === 'date' ? 1 : 0;
-        const isExam = detectIsExam(title, description, feed.category) ? 1 : 0;
-        const subjectHint = detectSubjectHint(title, description);
+        const startIso = formatIcalDate(startDate, Boolean(allDay));
+        const endIso =
+          endDate && !Number.isNaN(endDate.getTime())
+            ? formatIcalDate(endDate, Boolean(allDay))
+            : null;
+        const uid = ev.uid || `${feed.id}-${startIso}-${title}`;
+        const isExam = detectIsExam(title, description, categories, feed.category) ? 1 : 0;
+        const subjectHint = detectSubjectHint(title, `${description} ${categories}`);
 
         insertEvent.run(
           feed.id,
@@ -132,8 +166,8 @@ export async function syncFeed(feed: IcalFeedRow): Promise<{ synced: number; err
           title,
           description,
           location,
-          startDate.toISOString(),
-          endDate && !Number.isNaN(endDate.getTime()) ? endDate.toISOString() : null,
+          startIso,
+          endIso,
           allDay,
           feed.category,
           isExam ? '#e11d48' : feed.color,

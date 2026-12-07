@@ -65,23 +65,32 @@ export const OnboardingTour: React.FC<Props> = ({ open, scale, schoolCfg, onClos
 
   useEffect(() => {
     if (!open) return;
-    const updateRect = () => {
+    const measure = () => {
       const el = document.querySelector(steps[stepIdx].target);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         const r = el.getBoundingClientRect();
         setRect(r);
       } else {
         setRect(null);
       }
     };
-    const timer = setTimeout(updateRect, 120);
-    window.addEventListener('resize', updateRect);
-    window.addEventListener('scroll', updateRect, true);
+    const scrollAndMeasure = () => {
+      const el = document.querySelector(steps[stepIdx].target);
+      if (el) {
+        el.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'center', inline: 'center' });
+      }
+      requestAnimationFrame(() => {
+        measure();
+        setTimeout(measure, 220);
+      });
+    };
+    const timer = setTimeout(scrollAndMeasure, 60);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener('resize', updateRect);
-      window.removeEventListener('scroll', updateRect, true);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
     };
   }, [open, stepIdx]);
 
