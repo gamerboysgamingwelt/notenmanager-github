@@ -285,6 +285,24 @@ router.get('/admin/stats', requireAuth, (req: AuthRequest, res) => {
   });
 });
 
+// Admin / Dev Nutzerliste (nur marc.tafelmeier@web.de, ohne Passwort-Hashes)
+router.get('/admin/users', requireAuth, (req: AuthRequest, res) => {
+  if (!isAdminEmail(req.user?.email)) {
+    res.status(403).json({ error: 'Nur für Admin/Dev' });
+    return;
+  }
+  const users = db
+    .prepare(
+      `SELECT u.id, u.email, u.name, u.school_class, u.school_year, u.school_type, u.grading_scale, u.created_at,
+              (SELECT COUNT(*) FROM subjects s WHERE s.user_id = u.id) AS subject_count,
+              (SELECT COUNT(*) FROM grades g WHERE g.user_id = u.id) AS grade_count
+       FROM users u
+       ORDER BY u.created_at DESC`
+    )
+    .all();
+  res.json({ users });
+});
+
 // DSGVO Art. 17: Recht auf Löschung (Account + alle Daten unwiderruflich löschen)
 router.delete('/account', requireAuth, (req: AuthRequest, res) => {
   db.prepare('DELETE FROM users WHERE id = ?').run(req.user!.id);

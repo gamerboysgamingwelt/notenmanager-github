@@ -54,6 +54,18 @@ export const SettingsModal: React.FC<Props> = ({
     feedbackOpen: number;
     uptimeSeconds: number;
   } | null>(null);
+  const [adminUsers, setAdminUsers] = useState<
+    Array<{
+      id: number;
+      email: string;
+      name: string;
+      school_class: string;
+      school_type: string;
+      subject_count: number;
+      grade_count: number;
+      created_at: string;
+    }>
+  >([]);
 
   // Push
   const [pushConfig, setPushConfig] = useState<PushConfig | null>(null);
@@ -82,6 +94,9 @@ export const SettingsModal: React.FC<Props> = ({
     if (tab === 'admin' && user.is_admin) {
       api<typeof adminStats>('/auth/admin/stats')
         .then(setAdminStats)
+        .catch(() => {});
+      api<{ users: typeof adminUsers }>('/auth/admin/users')
+        .then((res) => setAdminUsers(res.users))
         .catch(() => {});
     }
   }, [tab, user.is_admin]);
@@ -387,6 +402,44 @@ export const SettingsModal: React.FC<Props> = ({
               ) : (
                 <div style={{ color: 'var(--text-muted)' }}>Lade Server-Statistiken...</div>
               )}
+
+              <div>
+                <div className="form-label" style={{ marginBottom: 6 }}>
+                  Alle registrierten Nutzer ({adminUsers.length})
+                </div>
+                <div className="table-wrap" style={{ maxHeight: 240, overflowY: 'auto', border: '1px solid var(--border)' }}>
+                  <table className="subject-table">
+                    <thead>
+                      <tr>
+                        <th>Name / E-Mail</th>
+                        <th>Schulart / Kl.</th>
+                        <th style={{ textAlign: 'right' }}>Fächer / Noten</th>
+                        <th style={{ textAlign: 'right' }}>Registriert</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {adminUsers.map((u) => (
+                        <tr key={u.id}>
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{u.name}</div>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{u.email}</div>
+                          </td>
+                          <td style={{ fontSize: 12 }}>
+                            {u.school_type || 'realschule'}
+                            {u.school_class ? ` · ${u.school_class}` : ''}
+                          </td>
+                          <td className="num" style={{ textAlign: 'right' }}>
+                            {u.subject_count} / {u.grade_count}
+                          </td>
+                          <td className="num" style={{ textAlign: 'right', fontSize: 11 }}>
+                            {new Date(u.created_at + 'Z').toLocaleDateString('de-DE')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
