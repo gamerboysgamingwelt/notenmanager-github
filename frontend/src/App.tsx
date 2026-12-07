@@ -105,6 +105,7 @@ export const App: React.FC = () => {
     localStorage.getItem('rsnm_theme') === 'dark' ? 'dark' : 'light'
   );
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const [toolsMenuPos, setToolsMenuPos] = useState<{ top: number; right: number }>({ top: 54, right: 12 });
   const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>(() => {
     const saved = localStorage.getItem('rsnm_a11y_font');
     return saved === 'large' || saved === 'xlarge' ? saved : 'normal';
@@ -704,46 +705,20 @@ export const App: React.FC = () => {
           <div className="tools-menu-wrap" data-tour="import-backup">
             <button
               type="button"
+              aria-expanded={toolsMenuOpen}
+              aria-haspopup="menu"
               className={`topbar-btn ${toolsMenuOpen ? 'active' : ''}`}
-              onClick={() => setToolsMenuOpen((v) => !v)}
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setToolsMenuPos({
+                  top: Math.min(Math.round(rect.bottom + 6), Math.max(54, window.innerHeight - 280)),
+                  right: Math.max(12, Math.round(window.innerWidth - rect.right)),
+                });
+                setToolsMenuOpen((v) => !v);
+              }}
             >
               <span>Werkzeuge ▾</span>
             </button>
-            {toolsMenuOpen && (
-              <div className="tools-dropdown" onClick={() => setToolsMenuOpen(false)}>
-                <button type="button" onClick={() => setTextImportOpen(true)}>
-                  <ClipboardPaste size={13} /> Smart Text-Import
-                </button>
-                <button type="button" onClick={() => setScannerModalOpen(true)}>
-                  <FileScan size={13} /> Zeugnis-Scanner (PDF/OCR)
-                </button>
-                <button type="button" onClick={() => setSettingsModal({ open: true, tab: 'backup' })}>
-                  <Database size={13} /> Backup (JSON)
-                </button>
-                <button type="button" onClick={() => window.print()}>
-                  <Printer size={13} /> Drucken / PDF
-                </button>
-                <div className="tools-divider" />
-                <button type="button" onClick={() => setInfoModalOpen(true)}>
-                  <BookOpen size={13} /> Bayern-Schul-Guide & Ferien
-                </button>
-                <button type="button" onClick={() => setTourOpen(true)}>
-                  <HelpCircle size={13} /> Einführungstour (? Tour)
-                </button>
-                <div className="tools-divider" />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFontScale((v) => (v === 'normal' ? 'large' : v === 'large' ? 'xlarge' : 'normal'))
-                  }
-                >
-                  Schriftgröße: {fontScale === 'normal' ? 'Normal → A+' : fontScale === 'large' ? 'Groß → A++' : 'Sehr groß → A'}
-                </button>
-                <button type="button" onClick={() => setHighContrast((v) => !v)}>
-                  Hoher Kontrast: {highContrast ? 'An' : 'Aus'}
-                </button>
-              </div>
-            )}
           </div>
 
           <button
@@ -770,6 +745,54 @@ export const App: React.FC = () => {
           </button>
         </div>
       </header>
+      {toolsMenuOpen && (
+        <>
+          <div
+            className="tools-backdrop"
+            onClick={() => setToolsMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            className="tools-dropdown"
+            role="menu"
+            style={{ top: toolsMenuPos.top, right: toolsMenuPos.right }}
+            onClick={() => setToolsMenuOpen(false)}
+          >
+            <button type="button" role="menuitem" onClick={() => setTextImportOpen(true)}>
+              <ClipboardPaste size={13} /> Smart Text-Import
+            </button>
+            <button type="button" role="menuitem" onClick={() => setScannerModalOpen(true)}>
+              <FileScan size={13} /> Zeugnis-Scanner (PDF/OCR)
+            </button>
+            <button type="button" role="menuitem" onClick={() => setSettingsModal({ open: true, tab: 'backup' })}>
+              <Database size={13} /> Backup (JSON)
+            </button>
+            <button type="button" role="menuitem" onClick={() => window.print()}>
+              <Printer size={13} /> Drucken / PDF
+            </button>
+            <div className="tools-divider" />
+            <button type="button" role="menuitem" onClick={() => setInfoModalOpen(true)}>
+              <BookOpen size={13} /> Bayern-Schul-Guide &amp; Ferien
+            </button>
+            <button type="button" role="menuitem" onClick={() => setTourOpen(true)}>
+              <HelpCircle size={13} /> Einführungstour (? Tour)
+            </button>
+            <div className="tools-divider" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() =>
+                setFontScale((v) => (v === 'normal' ? 'large' : v === 'large' ? 'xlarge' : 'normal'))
+              }
+            >
+              Schriftgröße: {fontScale === 'normal' ? 'Normal → A+' : fontScale === 'large' ? 'Groß → A++' : 'Sehr groß → A'}
+            </button>
+            <button type="button" role="menuitem" onClick={() => setHighContrast((v) => !v)}>
+              Hoher Kontrast: {highContrast ? 'An' : 'Aus'}
+            </button>
+          </div>
+        </>
+      )}
       <div className="bavaria-strip" aria-hidden="true" />
 
       <main id="main-content" className="container fade-in">
@@ -834,25 +857,48 @@ export const App: React.FC = () => {
               </button>
             </div>
             <div className="dash-card-body">
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-                <div
-                  className={`num ${overallAvg !== null ? getScaleColorClass(overallAvg, scale) : ''}`}
-                  style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}
-                >
-                  {overallAvg !== null
-                    ? scale === '0-15'
-                      ? `${formatAvg(overallAvg)} Pkt.`
-                      : `Ø ${formatAvg(overallAvg)}`
-                    : '–'}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <img
+                  src={
+                    overallAvg === null
+                      ? '/assets/empty-grades.jpg'
+                      : regStatus.level === 'bad' || regStatus.level === 'warn'
+                      ? '/assets/status-risk.jpg'
+                      : '/assets/status-safe.jpg'
+                  }
+                  alt="Notenstatus Maskottchen"
+                  style={{
+                    width: 62,
+                    height: 62,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    flexShrink: 0,
+                    background: '#fff',
+                    border: '1px solid var(--border)',
+                  }}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+                    <div
+                      className={`num ${overallAvg !== null ? getScaleColorClass(overallAvg, scale) : ''}`}
+                      style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}
+                    >
+                      {overallAvg !== null
+                        ? scale === '0-15'
+                          ? `${formatAvg(overallAvg)} Pkt.`
+                          : `Ø ${formatAvg(overallAvg)}`
+                        : '–'}
+                    </div>
+                    {scale === '0-15' && overallAvg !== null && (
+                      <span className="badge badge-primary num">
+                        ≈ Note {pointsToAbiGrade(overallAvg).toFixed(1).replace('.', ',')}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontWeight: 600, fontSize: 12.5, marginTop: 2 }}>{regStatus.headline}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{regStatus.detail}</div>
                 </div>
-                {scale === '0-15' && overallAvg !== null && (
-                  <span className="badge badge-primary num">
-                    ≈ Note {pointsToAbiGrade(overallAvg).toFixed(1).replace('.', ',')}
-                  </span>
-                )}
               </div>
-              <div style={{ fontWeight: 600, fontSize: 12.5 }}>{regStatus.headline}</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{regStatus.detail}</div>
               {riskTip && (
                 <div style={{ fontSize: 11.5, color: 'var(--primary)', marginTop: 2, fontWeight: 500 }}>
                   {riskTip}
@@ -1157,14 +1203,38 @@ export const App: React.FC = () => {
           )}
 
           {subjects.length === 0 ? (
-            <div className="panel-body" style={{ color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div>
-                Noch keine Fächer vorhanden. Lade die bayerischen Standardfächer oder importiere deine Noten per Text-Import / Zeugnis-Scanner.
-              </div>
-              <div>
-                <button type="button" className="btn-primary" onClick={handleSeedDefaults}>
-                  Bayerische Standardfächer anlegen
-                </button>
+            <div
+              className="panel-body"
+              style={{
+                color: 'var(--text-muted)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <img
+                src="/assets/empty-grades.jpg"
+                alt="Noch keine Fächer vorhanden"
+                style={{
+                  width: 84,
+                  height: 84,
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  flexShrink: 0,
+                  background: '#fff',
+                  border: '1px solid var(--border)',
+                }}
+              />
+              <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div>
+                  Noch keine Fächer vorhanden. Lade die bayerischen Standardfächer oder importiere deine Noten per Text-Import / Zeugnis-Scanner.
+                </div>
+                <div>
+                  <button type="button" className="btn-primary" onClick={handleSeedDefaults}>
+                    Bayerische Standardfächer anlegen
+                  </button>
+                </div>
               </div>
             </div>
           ) : (

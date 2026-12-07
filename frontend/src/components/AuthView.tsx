@@ -98,16 +98,72 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
     }
   };
 
+  const startFeatures = [
+    {
+      img: '/assets/feature-grades.jpg',
+      alt: 'Notenübersicht & Vorrückung',
+      title: 'Noten & Vorrückung',
+      desc: 'Automatische Gewichtung, Schnitt & Vorrückungs-Check für alle bayerischen Schularten.',
+    },
+    {
+      img: '/assets/feature-simulator.jpg',
+      alt: 'Noten-Simulator & Prüfungsrechner',
+      title: 'Simulator & Zielrechner',
+      desc: 'Teste „Was-wäre-wenn“-Noten und berechne genau, was du für deine Wunschnote brauchst.',
+    },
+    {
+      img: '/assets/feature-calendar.jpg',
+      alt: 'Kalender & Stundenplan',
+      title: 'Kalender & Stundenplan',
+      desc: 'Schulaufgaben, Exen und Aufgaben im Blick — inklusive Erinnerungen & Ferienkalender.',
+    },
+    {
+      img: '/assets/feature-scanner.jpg',
+      alt: 'Zeugnis-Scanner & Smart Import',
+      title: 'Zeugnis-Scanner (OCR)',
+      desc: 'Scanne Notenblätter oder importiere Fächer blitzschnell per PDF, Foto oder Text.',
+    },
+  ];
+
   return (
     <div className="auth-wrapper">
-      <div className="auth-card">
-        <div className="panel-header" style={{ background: 'var(--primary)', color: '#fff' }}>
-          <div className="brand">
-            <img
-              src="/logo.png"
-              alt="Bayern Notenmanager"
-              style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', background: '#fff' }}
-            />
+      <div className="auth-layout">
+        <section className="auth-hero" aria-label="Funktionen des Bayern Notenmanagers">
+          <div className="auth-hero-card">
+            <div className="auth-hero-banner">
+              <img src="/assets/hero-mascot.jpg" alt="Bayerischer Notenmanager Maskottchen am Schreibtisch" />
+            </div>
+            <div className="auth-hero-body">
+              <div className="auth-hero-badge">Für Realschule, Gymnasium, FOS/BOS &amp; mehr</div>
+              <h1 className="auth-hero-title">Deine Noten in Bayern — klar, stressfrei &amp; immer im Blick</h1>
+              <p className="auth-hero-subtitle">
+                Verwalte Fächer, Schulaufgaben, Vorrückungsregeln und Prüfungen an einem Ort.
+                100 % kostenlos, DSGVO-konform und ohne Werbung.
+              </p>
+            </div>
+          </div>
+
+          <div className="auth-feature-grid">
+            {startFeatures.map((f) => (
+              <div key={f.title} className="auth-feature-card">
+                <img src={f.img} alt={f.alt} className="auth-feature-img" loading="lazy" />
+                <div>
+                  <div className="auth-feature-title">{f.title}</div>
+                  <div className="auth-feature-desc">{f.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div className="auth-card">
+          <div className="panel-header" style={{ background: 'var(--primary)', color: '#fff' }}>
+            <div className="brand">
+              <img
+                src="/logo.png"
+                alt="Bayern Notenmanager"
+                style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', background: '#fff' }}
+              />
             <span>Bayern Notenmanager</span>
           </div>
         </div>
@@ -354,6 +410,7 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
               </button>
             )}
           </div>
+        </div>
         </div>
       </div>
     </div>
