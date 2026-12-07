@@ -568,8 +568,8 @@ export const App: React.FC = () => {
   const regStatus = evaluateRegulationStatus(activeProfile.schoolType, scale, subjects, effectiveGrades);
 
   // Konkreter Handlungstipp für das schwächste gefährdete Vorrückungsfach
-  const riskTip = useMemo(() => {
-    if (scale !== '1-6') return '';
+  let riskTip = '';
+  if (scale === '1-6') {
     let worst: { s: Subject; avg: number; grades: Grade[] } | null = null;
     for (const s of subjects) {
       if (!s.is_promotion_subject) continue;
@@ -579,13 +579,14 @@ export const App: React.FC = () => {
         worst = { s, avg: a, grades: sg };
       }
     }
-    if (!worst) return '';
-    const simNext = calcWeightedSubjectAverage(
-      [...worst.grades, { id: -1, subject_id: worst.s.id, value: 3, weight: 2, type: 'Schulaufgabe', date: '', note: '' }],
-      worst.s.weighting_mode || '2:1'
-    );
-    return `Tipp: ${worst.s.full_name} liegt bei ${formatAvg(worst.avg)} — mit einer 3 in der nächsten Schulaufgabe (2×) verbesserst du dich auf ca. ${formatAvg(simNext)}.`;
-  }, [subjects, effectiveGrades, scale]);
+    if (worst) {
+      const simNext = calcWeightedSubjectAverage(
+        [...worst.grades, { id: -1, subject_id: worst.s.id, value: 3, weight: 2, type: 'Schulaufgabe', date: '', note: '' }],
+        worst.s.weighting_mode || '2:1'
+      );
+      riskTip = `Tipp: ${worst.s.full_name} liegt bei ${formatAvg(worst.avg)} — mit einer 3 in der nächsten Schulaufgabe (2×) verbesserst du dich auf ca. ${formatAvg(simNext)}.`;
+    }
+  }
 
   // Filter & Sort subjects
   const visibleSubjects = subjects
