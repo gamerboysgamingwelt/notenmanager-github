@@ -805,6 +805,84 @@ button:disabled {
   }
 }
 
+/* Subtle Bavarian Rauten (Diamond) Accent Strip under Topbar */
+.bavaria-strip {
+  height: 4px;
+  width: 100%;
+  background: repeating-linear-gradient(
+    -45deg,
+    #0088ce 0px,
+    #0088ce 10px,
+    #ffffff 10px,
+    #ffffff 20px
+  );
+  border-bottom: 1px solid var(--border);
+}
+
+/* Smooth Micro-Animations */
+.fade-in {
+  animation: fadeInUp 0.22s ease-out both;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.spin {
+  animation: splashSpin 0.8s linear infinite;
+}
+
+/* Clean Tools Dropdown in Topbar */
+.tools-menu-wrap {
+  position: relative;
+}
+
+.tools-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 220px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  z-index: 200;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: fadeInUp 0.15s ease-out;
+}
+
+.tools-dropdown button {
+  width: 100%;
+  justify-content: flex-start;
+  border: none;
+  background: transparent;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.tools-dropdown button:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.tools-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
 /* Splash / Loading Animation with Bavarian Lion Logo */
 .splash-screen {
   min-height: 100vh;

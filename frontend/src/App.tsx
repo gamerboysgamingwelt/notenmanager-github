@@ -92,6 +92,7 @@ export const App: React.FC = () => {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
 
   // UI Controls
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>(() => {
     const saved = localStorage.getItem('rsnm_a11y_font');
     return saved === 'large' || saved === 'xlarge' ? saved : 'normal';
@@ -531,7 +532,7 @@ export const App: React.FC = () => {
               [
                 ['1', '1. HJ'],
                 ['2', '2. HJ'],
-                ['all', 'Gesamtjahr'],
+                ['all', 'Jahr'],
               ] as const
             ).map(([val, lbl]) => (
               <button
@@ -545,36 +546,6 @@ export const App: React.FC = () => {
             ))}
           </div>
 
-          <button
-            type="button"
-            data-tour="sim-toggle"
-            className={`topbar-btn ${simMode ? 'sim-active' : ''}`}
-            onClick={() => setSimMode((v) => !v)}
-            title="Simulations-Modus für Test-Noten"
-          >
-            <FlaskConical size={13} />
-            <span>{simMode ? `Simulation (${simGrades.length})` : 'Simulation'}</span>
-          </button>
-
-          <div data-tour="import-backup" style={{ display: 'inline-flex', gap: 6 }}>
-            <button type="button" className="topbar-btn" onClick={() => setTextImportOpen(true)}>
-              <ClipboardPaste size={13} />
-              <span>Text-Import</span>
-            </button>
-            <button
-              type="button"
-              className="topbar-btn"
-              onClick={() => setSettingsModal({ open: true, tab: 'backup' })}
-            >
-              <Database size={13} />
-              <span>Backup</span>
-            </button>
-            <button type="button" className="topbar-btn" onClick={() => window.print()}>
-              <Printer size={13} />
-              <span className="hide-mobile">PDF</span>
-            </button>
-          </div>
-
           <button type="button" className="topbar-btn" onClick={() => setTimetableOpen(true)}>
             <Clock size={13} />
             <span>Stundenplan</span>
@@ -585,47 +556,64 @@ export const App: React.FC = () => {
             <span>Aufgaben{openTasksCount > 0 ? ` (${openTasksCount})` : ''}</span>
           </button>
 
-          <button type="button" className="topbar-btn" onClick={() => setInfoModalOpen(true)}>
-            <BookOpen size={13} />
-            <span>Infos</span>
-          </button>
-
           <button
             type="button"
-            className={`topbar-btn ${syncStatus.authenticated ? 'active' : ''}`}
-            onClick={() => setCloudSyncOpen(true)}
-            title="Optionaler Cloud-Sync (Discord / Google)"
+            data-tour="sim-toggle"
+            className={`topbar-btn ${simMode ? 'sim-active' : ''}`}
+            onClick={() => setSimMode((v) => !v)}
           >
-            <Cloud size={13} />
-            <span>Cloud-Sync ({syncStatus.authenticated ? 'Sync' : 'Lokal'})</span>
+            <FlaskConical size={13} />
+            <span>{simMode ? `Simulation (${simGrades.length})` : 'Simulation'}</span>
           </button>
 
-          <button
-            type="button"
-            className={`topbar-btn ${fontScale !== 'normal' ? 'active' : ''}`}
-            onClick={() =>
-              setFontScale((v) => (v === 'normal' ? 'large' : v === 'large' ? 'xlarge' : 'normal'))
-            }
-            title="Schriftgröße umschalten: Normal / Groß / Sehr groß"
-            aria-label="Schriftgröße umschalten"
-          >
-            {fontScale === 'normal' ? 'A+' : fontScale === 'large' ? 'A++' : 'A'}
-          </button>
-
-          <button
-            type="button"
-            className={`topbar-btn ${highContrast ? 'active' : ''}`}
-            onClick={() => setHighContrast((v) => !v)}
-            title="Hohen Kontrast umschalten (Barrierefreiheit)"
-            aria-label="Hohen Kontrast umschalten"
-          >
-            Kontrast
-          </button>
-
-          <button type="button" className="topbar-btn" onClick={() => setTourOpen(true)}>
-            <HelpCircle size={13} />
-            <span>? Tour</span>
-          </button>
+          {/* Aufgeräumtes Werkzeuge-Menü statt überladener Top-Leiste */}
+          <div className="tools-menu-wrap" data-tour="import-backup">
+            <button
+              type="button"
+              className={`topbar-btn ${toolsMenuOpen ? 'active' : ''}`}
+              onClick={() => setToolsMenuOpen((v) => !v)}
+            >
+              <span>Werkzeuge ▾</span>
+            </button>
+            {toolsMenuOpen && (
+              <div className="tools-dropdown" onClick={() => setToolsMenuOpen(false)}>
+                <button type="button" onClick={() => setTextImportOpen(true)}>
+                  <ClipboardPaste size={13} /> Smart Text-Import
+                </button>
+                <button type="button" onClick={() => setScannerModalOpen(true)}>
+                  <FileScan size={13} /> Zeugnis-Scanner (PDF/OCR)
+                </button>
+                <button type="button" onClick={() => setSettingsModal({ open: true, tab: 'backup' })}>
+                  <Database size={13} /> Backup (JSON)
+                </button>
+                <button type="button" onClick={() => window.print()}>
+                  <Printer size={13} /> Drucken / PDF
+                </button>
+                <div className="tools-divider" />
+                <button type="button" onClick={() => setCloudSyncOpen(true)}>
+                  <Cloud size={13} /> Cloud-Sync ({syncStatus.authenticated ? 'Aktiv' : 'Lokal'})
+                </button>
+                <button type="button" onClick={() => setInfoModalOpen(true)}>
+                  <BookOpen size={13} /> Bayern-Schul-Guide & Ferien
+                </button>
+                <button type="button" onClick={() => setTourOpen(true)}>
+                  <HelpCircle size={13} /> Einführungstour (? Tour)
+                </button>
+                <div className="tools-divider" />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFontScale((v) => (v === 'normal' ? 'large' : v === 'large' ? 'xlarge' : 'normal'))
+                  }
+                >
+                  Schriftgröße: {fontScale === 'normal' ? 'Normal → A+' : fontScale === 'large' ? 'Groß → A++' : 'Sehr groß → A'}
+                </button>
+                <button type="button" onClick={() => setHighContrast((v) => !v)}>
+                  Hoher Kontrast: {highContrast ? 'An' : 'Aus'}
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -641,8 +629,9 @@ export const App: React.FC = () => {
           </button>
         </div>
       </header>
+      <div className="bavaria-strip" aria-hidden="true" />
 
-      <main id="main-content" className="container">
+      <main id="main-content" className="container fade-in">
         {simMode && (
           <div
             className="alert alert-warn"
@@ -711,8 +700,8 @@ export const App: React.FC = () => {
             <div className="dash-card-header">
               <span>Kommende Termine (iCal)</span>
               <div style={{ display: 'flex', gap: 4 }}>
-                <button type="button" className="btn-sm" onClick={handleSync} disabled={syncing}>
-                  <RefreshCw size={11} />
+                <button type="button" className="btn-sm" onClick={handleSync} disabled={syncing} title="Kalender jetzt synchronisieren">
+                  <RefreshCw size={11} className={syncing ? 'spin' : ''} />
                 </button>
                 <button type="button" className="btn-sm" onClick={() => setCalendarModalOpen(true)}>
                   <Calendar size={11} />
