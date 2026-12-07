@@ -241,14 +241,14 @@ export const GradeModal: React.FC<Props> = ({
                     placeholder="z. B. 1 oder 2"
                     style={{ width: '100%', minWidth: 60 }}
                   />
-                  {['0.5', '1', '2'].map((w) => (
+                  {['0.5', '1', '1.5', '2'].map((w) => (
                     <button
                       key={w}
                       type="button"
-                      className={`btn-sm mono ${weight.replace(',', '.') === w ? 'btn-primary' : ''}`}
-                      onClick={() => setWeight(w)}
+                      className={`btn-sm num ${weight.replace(',', '.') === w ? 'btn-primary' : ''}`}
+                      onClick={() => setWeight(w.replace('.', ','))}
                     >
-                      {w}×
+                      {w.replace('.', ',')}×
                     </button>
                   ))}
                 </div>

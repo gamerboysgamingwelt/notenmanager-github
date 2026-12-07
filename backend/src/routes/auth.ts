@@ -184,7 +184,7 @@ router.post('/login', async (req, res) => {
   setAuthCookie(res, token);
 
   const { password_hash: _, ...user } = row;
-  res.json({ user });
+  res.json({ user: { ...user, is_admin: isAdminEmail(user.email) } });
 });
 
 router.post('/logout', (_req, res) => {
@@ -227,9 +227,9 @@ router.put('/profile', requireAuth, (req: AuthRequest, res) => {
       `SELECT id, email, name, school_class, school_year, school_type, grading_scale, branch, share_token, notify_3d, notify_1d, notify_day_of
        FROM users WHERE id = ?`
     )
-    .get(req.user!.id);
+    .get(req.user!.id) as Record<string, unknown>;
 
-  res.json({ user });
+  res.json({ user: { ...user, is_admin: isAdminEmail(String(user.email || '')) } });
 });
 
 router.post('/share-token', requireAuth, (req: AuthRequest, res) => {

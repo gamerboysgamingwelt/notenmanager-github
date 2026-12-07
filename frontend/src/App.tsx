@@ -75,6 +75,12 @@ export const App: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [minSplashDone, setMinSplashDone] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setMinSplashDone(true), 1150);
+    return () => clearTimeout(t);
+  }, []);
 
   // School Profiles (all Bavarian school types, backward-compatible localStorage)
   const [{ profiles, activeId }, setProfileState] = useState(() => loadProfiles());
@@ -414,18 +420,18 @@ export const App: React.FC = () => {
     };
   }, [events]);
 
-  if (!authChecked) {
+  if (!authChecked || !minSplashDone) {
     return (
       <div className="splash-screen">
         <div className="splash-logo-ring">
           <img src="/logo.png" alt="Bayern Notenmanager" />
         </div>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--primary)' }}>
+          <div style={{ fontWeight: 700, fontSize: 18, color: 'var(--primary)' }}>
             Bayern Notenmanager
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-            Noten & Kalender werden geladen...
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 3 }}>
+            Noten, Vorrückung & Kalender werden geladen...
           </div>
         </div>
         <div className="splash-bar">
@@ -1115,11 +1121,28 @@ export const App: React.FC = () => {
                                     </option>
                                   ))}
                                 </select>
-                                <select value={qaWeight} onChange={(e) => setQaWeight(e.target.value)}>
-                                  <option value="1">1× Gewicht</option>
-                                  <option value="2">2× Gewicht</option>
-                                  <option value="0.5">0,5× Gewicht</option>
-                                </select>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                  <input
+                                    className="num"
+                                    type="text"
+                                    inputMode="decimal"
+                                    style={{ width: 58 }}
+                                    value={qaWeight}
+                                    onChange={(e) => setQaWeight(e.target.value)}
+                                    placeholder="Gew."
+                                    title="Freie Gewichtung (z. B. 0,5 / 1 / 1,5 / 2)"
+                                  />
+                                  {['1', '1.5', '2'].map((w) => (
+                                    <button
+                                      key={w}
+                                      type="button"
+                                      className={`btn-sm num ${qaWeight.replace(',', '.') === w ? 'btn-primary' : ''}`}
+                                      onClick={() => setQaWeight(w.replace('.', ','))}
+                                    >
+                                      {w.replace('.', ',')}×
+                                    </button>
+                                  ))}
+                                </div>
                                 <input
                                   value={qaNote}
                                   onChange={(e) => setQaNote(e.target.value)}

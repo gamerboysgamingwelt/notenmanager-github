@@ -890,14 +890,22 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  background: var(--bg);
+  gap: 18px;
+  background-color: var(--bg);
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 136, 206, 0.045) 0px,
+      rgba(0, 136, 206, 0.045) 24px,
+      transparent 24px,
+      transparent 48px
+    );
 }
 
 .splash-logo-ring {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 124px;
+  height: 124px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -906,20 +914,21 @@ button:disabled {
 .splash-logo-ring::before {
   content: '';
   position: absolute;
-  inset: -6px;
+  inset: -7px;
   border-radius: 50%;
   border: 3px solid var(--border);
   border-top-color: var(--primary);
-  animation: splashSpin 0.9s linear infinite;
+  border-right-color: #0088ce;
+  animation: splashSpin 0.95s linear infinite;
 }
 
 .splash-logo-ring img {
-  width: 84px;
-  height: 84px;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
   object-fit: cover;
   background: #ffffff;
-  box-shadow: 0 4px 16px rgba(0, 90, 158, 0.16);
+  box-shadow: 0 6px 20px rgba(22, 78, 135, 0.18);
 }
 
 .splash-bar {
