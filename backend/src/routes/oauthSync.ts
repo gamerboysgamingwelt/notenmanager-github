@@ -73,18 +73,23 @@ async function ensureAppSessionForOAuth(
   provider: 'discord' | 'google',
   providerId: string,
   displayName: string
-): Promise<void> {
+): Promise<{ isNewUser: boolean }> {
   // If user already has an active app session cookie, keep it!
-  if (req.cookies?.rsnm_session) return;
+  if (req.cookies?.rsnm_session) return { isNewUser: false };
 
   const syntheticEmail = `${provider}_${providerId}@oauth.notenmanager.local`;
-  let existing = db.prepare('SELECT id FROM users WHERE email = ?').get(syntheticEmail) as
+  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(syntheticEmail) as
     | { id: number }
     | undefined;
 
   let appUserId: number;
+  let isNewUser = false;
   if (existing) {
     appUserId = existing.id;
+    const subjCount = (
+      db.prepare('SELECT COUNT(*) as c FROM subjects WHERE user_id = ?').get(appUserId) as { c: number }
+    ).c;
+    if (subjCount === 0) isNewUser = true;
   } else {
     const randomHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
     const info = db
@@ -94,20 +99,11 @@ async function ensureAppSessionForOAuth(
       )
       .run(syntheticEmail, randomHash, displayName.slice(0, 80) || 'Schüler');
     appUserId = Number(info.lastInsertRowid);
-
-    const defaults = buildBavarianDefaultSubjects({ school_type: 'realschule', branch: 'I' });
-    const insertSubj = db.prepare(
-      'INSERT INTO subjects (user_id, short_name, full_name, teacher, is_promotion_subject, weighting_mode) VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    const tx = db.transaction(() => {
-      for (const s of defaults) {
-        insertSubj.run(appUserId, s.short_name, s.full_name, '', s.is_promotion_subject, s.weighting_mode || '2:1');
-      }
-    });
-    tx();
+    isNewUser = true;
   }
 
   setAuthCookie(res, signToken(appUserId));
+  return { isNewUser };
 }
 
 // Discord OAuth2
@@ -164,8 +160,8 @@ oauthRouter.get('/discord/callback', async (req, res) => {
     const displayName = userJson.global_name || userJson.username || 'Discord-Nutzer';
     const userId = upsertOAuthUser('discord', userJson.id, displayName);
     setOAuthCookie(res, userId);
-    await ensureAppSessionForOAuth(req, res, 'discord', userJson.id, displayName);
-    res.redirect('/?sync_connected=discord');
+    const { isNewUser } = await ensureAppSessionForOAuth(req, res, 'discord', userJson.id, displayName);
+    res.redirect(isNewUser ? '/?oauth_setup=1' : '/?sync_connected=discord');
   } catch {
     res.redirect('/?sync_error=discord_failed');
   }
@@ -225,8 +221,8 @@ oauthRouter.get('/google/callback', async (req, res) => {
     const displayName = userJson.name || 'Google-Nutzer';
     const userId = upsertOAuthUser('google', userJson.sub, displayName);
     setOAuthCookie(res, userId);
-    await ensureAppSessionForOAuth(req, res, 'google', userJson.sub, displayName);
-    res.redirect('/?sync_connected=google');
+    const { isNewUser } = await ensureAppSessionForOAuth(req, res, 'google', userJson.sub, displayName);
+    res.redirect(isNewUser ? '/?oauth_setup=1' : '/?sync_connected=google');
   } catch {
     res.redirect('/?sync_error=google_failed');
   }

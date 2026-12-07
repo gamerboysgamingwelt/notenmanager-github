@@ -63,6 +63,7 @@ import { TasksModal, TaskItem } from './components/TasksModal';
 import { CookieBanner } from './components/CookieBanner';
 import { ExamCalcModal } from './components/ExamCalcModal';
 import { CloudSyncModal, SyncStatus } from './components/CloudSyncModal';
+import { OAuthSetupModal } from './components/OAuthSetupModal';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -97,6 +98,9 @@ export const App: React.FC = () => {
   });
   const [highContrast, setHighContrast] = useState<boolean>(() => localStorage.getItem('rsnm_a11y_contrast') === 'high');
   const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
+  const [oauthSetupOpen, setOauthSetupOpen] = useState<boolean>(() =>
+    window.location.search.includes('oauth_setup=1')
+  );
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
     authenticated: false,
     providers: { discord: false, google: false },
@@ -170,6 +174,9 @@ export const App: React.FC = () => {
     refreshSyncStatus();
     if (window.location.search.includes('sync_connected=')) {
       setCloudSyncOpen(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (window.location.search.includes('oauth_setup=1')) {
+      setOauthSetupOpen(true);
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, [refreshSyncStatus]);
@@ -1271,6 +1278,18 @@ export const App: React.FC = () => {
           scale={scale}
           schoolCfg={schoolCfg}
           onClose={() => setExamCalcOpen(false)}
+        />
+      )}
+
+      {oauthSetupOpen && user && (
+        <OAuthSetupModal
+          user={user}
+          onCompleted={(updatedUser, newProf) => {
+            setUser(updatedUser);
+            handleSaveProfiles([newProf, ...profiles.filter((p) => p.id !== 'realschule-default')], newProf.id);
+            setOauthSetupOpen(false);
+            loadData();
+          }}
         />
       )}
 

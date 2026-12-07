@@ -243,6 +243,80 @@ router.delete('/share-token', requireAuth, (req: AuthRequest, res) => {
   res.json({ ok: true });
 });
 
+// OAuth Ersteinrichtung abschließen (Schulart, Klasse, Zweig, Religion, Sport -> Standardfächer)
+const completeSetupSchema = z.object({
+  name: z.string().min(1).max(80).optional(),
+  school_class: z.string().max(20).optional().default(''),
+  school_year: z.string().max(20).optional().default('2026/2027'),
+  school_type: z
+    .enum([
+      'realschule',
+      'gymnasium_mittel',
+      'gymnasium_ober',
+      'fos_bos',
+      'mittelschule',
+      'grundschule',
+      'berufsschule',
+      'custom',
+    ])
+    .default('realschule'),
+  grading_scale: z.enum(['1-6', '0-15']).default('1-6'),
+  branch: z.string().max(40).default('I'),
+  branch3b: z.enum(['We', 'EG', 'Ku', 'Soz']).optional().default('We'),
+  religion: z.enum(['K', 'Ev', 'Eth']).optional().default('K'),
+  sport: z.enum(['Sm', 'Sw']).optional().default('Sm'),
+});
+
+router.post('/complete-setup', requireAuth, (req: AuthRequest, res) => {
+  const parsed = completeSetupSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Ungültige Einrichtungsdaten' });
+    return;
+  }
+  const d = parsed.data;
+  const userId = req.user!.id;
+
+  db.prepare(
+    `UPDATE users SET
+      name = COALESCE(?, name),
+      school_class = ?,
+      school_year = ?,
+      school_type = ?,
+      grading_scale = ?,
+      branch = ?
+     WHERE id = ?`
+  ).run(d.name?.trim() || null, d.school_class.trim(), d.school_year.trim(), d.school_type, d.grading_scale, d.branch, userId);
+
+  const defaults = buildBavarianDefaultSubjects({
+    school_type: d.school_type,
+    branch: d.branch,
+    branch3b: d.branch3b,
+    religion: d.religion,
+    sport: d.sport,
+  });
+
+  const findSubj = db.prepare('SELECT id FROM subjects WHERE user_id = ? AND lower(short_name) = lower(?)');
+  const insertSubj = db.prepare(
+    'INSERT INTO subjects (user_id, short_name, full_name, teacher, is_promotion_subject, weighting_mode) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  const tx = db.transaction(() => {
+    for (const s of defaults) {
+      if (!findSubj.get(userId, s.short_name)) {
+        insertSubj.run(userId, s.short_name, s.full_name, '', s.is_promotion_subject, s.weighting_mode || '2:1');
+      }
+    }
+  });
+  tx();
+
+  const user = db
+    .prepare(
+      `SELECT id, email, name, school_class, school_year, school_type, grading_scale, branch, share_token, notify_3d, notify_1d, notify_day_of
+       FROM users WHERE id = ?`
+    )
+    .get(userId);
+  res.json({ user });
+});
+
 // Passwort ändern
 const passwordChangeSchema = z.object({
   current_password: z.string().min(1),
