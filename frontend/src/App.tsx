@@ -12,6 +12,7 @@ import {
   Cloud,
   Database,
   FileScan,
+  FileText,
   FlaskConical,
   GraduationCap,
   HelpCircle,
@@ -23,6 +24,7 @@ import {
   RefreshCw,
   Settings,
   Sun,
+  Users,
 } from 'lucide-react';
 import { api } from './lib/api';
 import { formatAvg, getGradeShortLabel, GRADE_TYPES } from './lib/grades';
@@ -66,6 +68,10 @@ import { CookieBanner } from './components/CookieBanner';
 import { ExamCalcModal } from './components/ExamCalcModal';
 import { CloudSyncModal, SyncStatus } from './components/CloudSyncModal';
 import { OAuthSetupModal } from './components/OAuthSetupModal';
+import { ParentShareModal } from './components/ParentShareModal';
+import { ScansModal } from './components/ScansModal';
+import { LandingPage } from './pages/LandingPage';
+import { ParentView } from './pages/ParentView';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -77,6 +83,23 @@ export const App: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [guestMode, setGuestMode] = useState<boolean>(false);
+  const [routeView, setRouteView] = useState<'landing' | 'app' | 'parent'>(() => {
+    const p = window.location.pathname;
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get('role') === 'parent' || qs.get('parentCode')) return 'parent';
+    if (
+      p === '/' &&
+      !qs.has('sync_connected') &&
+      !qs.has('oauth_setup') &&
+      !window.location.hostname.startsWith('app.')
+    ) {
+      return 'landing';
+    }
+    return 'app';
+  });
+  const [parentShareOpen, setParentShareOpen] = useState(false);
+  const [scansModal, setScansModal] = useState<{ open: boolean; gradeId?: number }>({ open: false });
+  const [scanGradeIds, setScanGradeIds] = useState<Set<number>>(new Set());
   const [authChecked, setAuthChecked] = useState(false);
   const [minSplashDone, setMinSplashDone] = useState(false);
 
@@ -229,15 +252,17 @@ export const App: React.FC = () => {
 
   const loadData = useCallback(async () => {
     if (!user) return;
-    const [subjRes, evRes, taskRes] = await Promise.all([
+    const [subjRes, evRes, taskRes, scansRes] = await Promise.all([
       api<{ subjects: Subject[]; grades: Grade[] }>('/subjects'),
       api<{ events: CalendarEvent[] }>('/calendar/events'),
       api<{ tasks: TaskItem[] }>('/planner/tasks').catch(() => ({ tasks: [] })),
+      api<{ scans: Array<{ grade_id: number }> }>('/scans').catch(() => ({ scans: [] })),
     ]);
     setSubjects(subjRes.subjects);
     setGrades(subjRes.grades);
     setEvents(evRes.events);
     setOpenTasksCount(taskRes.tasks.filter((t) => !t.done).length);
+    setScanGradeIds(new Set(scansRes.scans.map((s) => s.grade_id)));
   }, [user]);
 
   useEffect(() => {
@@ -505,6 +530,35 @@ export const App: React.FC = () => {
     };
   }, [events]);
 
+  if (routeView === 'landing') {
+    return (
+      <LandingPage
+        onOpenApp={(role) => {
+          if (role === 'parent') {
+            window.history.pushState({}, '', '/app?role=parent');
+            setRouteView('parent');
+          } else {
+            window.history.pushState({}, '', '/app');
+            setRouteView('app');
+          }
+        }}
+      />
+    );
+  }
+
+  if (routeView === 'parent') {
+    const initialCode = new URLSearchParams(window.location.search).get('parentCode') || undefined;
+    return (
+      <ParentView
+        initialCode={initialCode}
+        onSwitchToStudent={() => {
+          window.history.pushState({}, '', '/app');
+          setRouteView('app');
+        }}
+      />
+    );
+  }
+
   if (!authChecked || !minSplashDone) {
     return (
       <div className="splash-screen">
@@ -711,6 +765,24 @@ export const App: React.FC = () => {
             </button>
             {toolsMenuOpen && (
               <div className="tools-dropdown" onClick={() => setToolsMenuOpen(false)}>
+                <button type="button" onClick={() => setScansModal({ open: true })}>
+                  <FileText size={13} /> Abgelegte Scans
+                </button>
+                {user && (
+                  <button type="button" onClick={() => setParentShareOpen(true)}>
+                    <Users size={13} /> Mit Eltern teilen
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.history.pushState({}, '', '/app?role=parent');
+                    setRouteView('parent');
+                  }}
+                >
+                  <Users size={13} /> Zur Eltern-Ansicht wechseln
+                </button>
+                <div className="tools-divider" />
                 <button type="button" onClick={() => setTextImportOpen(true)}>
                   <ClipboardPaste size={13} /> Smart Text-Import
                 </button>
@@ -1255,6 +1327,7 @@ export const App: React.FC = () => {
                                       {g.tendency || ''}
                                     </span>
                                     <span className="grade-meta">{g.weight}×</span>
+                                    {scanGradeIds.has(g.id) && <FileText size={10} />}
                                   </button>
                                 ))
                               )}
@@ -1571,6 +1644,19 @@ export const App: React.FC = () => {
             setOauthSetupOpen(false);
             loadData();
           }}
+        />
+      )}
+
+      {parentShareOpen && <ParentShareModal onClose={() => setParentShareOpen(false)} />}
+
+      {scansModal.open && (
+        <ScansModal
+          isLoggedIn={Boolean(user)}
+          subjects={subjects}
+          grades={grades}
+          initialGradeId={scansModal.gradeId}
+          onClose={() => setScansModal({ open: false })}
+          onChanged={loadData}
         />
       )}
 

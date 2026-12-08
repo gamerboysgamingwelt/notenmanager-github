@@ -171,6 +171,35 @@ export function initDatabase(): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (user_id) REFERENCES oauth_users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS parent_share_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      profile_id TEXT NOT NULL DEFAULT 'default',
+      share_code TEXT NOT NULL UNIQUE,
+      pin_hash TEXT,
+      permissions TEXT NOT NULL DEFAULT 'read_only',
+      allow_scans INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_parent_share_code ON parent_share_links(share_code);
+
+    CREATE TABLE IF NOT EXISTS grade_scans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      grade_id INTEGER NOT NULL,
+      file_path TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      page_order INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (grade_id) REFERENCES grades(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_grade_scans_grade ON grade_scans(grade_id);
   `);
 
   // Migrate legacy feedback table if it has the old restrictive CHECK constraint on status

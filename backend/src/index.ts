@@ -24,6 +24,8 @@ import backupRoutes from './routes/backup';
 import shareRoutes from './routes/share';
 import feedbackRoutes from './routes/feedback';
 import plannerRoutes from './routes/planner';
+import parentShareRoutes from './routes/parentShare';
+import scansRoutes from './routes/scans';
 import { oauthRouter, syncApiRouter } from './routes/oauthSync';
 
 initDatabase();
@@ -47,7 +49,7 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '15mb' }));
 app.use(cookieParser());
 
 const apiLimiter = rateLimit({
@@ -80,6 +82,8 @@ app.use('/api/backup', backupRoutes);
 app.use('/api/share', shareRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/planner', plannerRoutes);
+app.use('/api/shared', parentShareRoutes);
+app.use('/api/scans', scansRoutes);
 app.use('/api/sync', syncApiRouter);
 app.use('/auth', oauthRouter);
 
