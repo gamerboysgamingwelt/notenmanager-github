@@ -13,6 +13,17 @@ export type SchoolTypeId =
 export type GradingScale = '1-6' | '0-15';
 export type SemesterFilter = 'all' | '1' | '2';
 
+export type PortalId = 'schulmanager' | 'webuntis' | 'elternportal' | 'other_ics' | 'none';
+
+export interface ProfileCalendarFeed {
+  id: string;
+  label: string;
+  url: string;
+  category: string;
+  color: string;
+  portal?: PortalId;
+}
+
 export interface SchoolProfile {
   id: string;
   label: string;
@@ -20,6 +31,8 @@ export interface SchoolProfile {
   gradingScale: GradingScale;
   branch?: string;
   examMode?: boolean; // e.g. 10. Kl. Abschlussprüfung / Quali / Übertritt / Abitur
+  calendarPortal?: PortalId;
+  calendarFeeds?: ProfileCalendarFeed[];
 }
 
 export interface User {

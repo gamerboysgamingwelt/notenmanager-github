@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { RefreshCw, Trash2, X } from 'lucide-react';
 import { SchoolTypeConfig } from '../lib/schoolSystems';
-import { GradingScale } from '../types';
+import { fetchIcalViaProxy, getPortalOption, PORTAL_OPTIONS } from '../lib/portals';
+import { GradingScale, PortalId, ProfileCalendarFeed, SchoolProfile } from '../types';
 
 interface TourStep {
   target: string;
@@ -12,14 +14,36 @@ interface Props {
   open: boolean;
   scale: GradingScale;
   schoolCfg: SchoolTypeConfig;
+  activeProfile: SchoolProfile;
+  onUpdateProfileCalendar: (portal: PortalId, feeds: ProfileCalendarFeed[]) => void;
   onClose: () => void;
 }
 
-export const OnboardingTour: React.FC<Props> = ({ open, scale, schoolCfg, onClose }) => {
+export const OnboardingTour: React.FC<Props> = ({
+  open,
+  scale,
+  schoolCfg,
+  activeProfile,
+  onUpdateProfileCalendar,
+  onClose,
+}) => {
+  const [phase, setPhase] = useState<'portal' | 'tour'>('portal');
+  const [selectedPortal, setSelectedPortal] = useState<PortalId>(
+    activeProfile.calendarPortal || 'schulmanager'
+  );
+  const [feeds, setFeeds] = useState<ProfileCalendarFeed[]>(activeProfile.calendarFeeds || []);
+  const [feedLabel, setFeedLabel] = useState('');
+  const [feedUrl, setFeedUrl] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'warn' | 'error'; text: string } | null>(
+    null
+  );
+
   const [stepIdx, setStepIdx] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
 
   const isPoints = scale === '0-15';
+  const portalCfg = getPortalOption(selectedPortal);
 
   const steps: TourStep[] = [
     {
@@ -60,11 +84,17 @@ export const OnboardingTour: React.FC<Props> = ({ open, scale, schoolCfg, onClos
 
   useEffect(() => {
     if (!open) return;
+    setPhase('portal');
     setStepIdx(0);
-  }, [open]);
+    setSelectedPortal(activeProfile.calendarPortal || 'schulmanager');
+    setFeeds(activeProfile.calendarFeeds || []);
+    setFeedUrl('');
+    setFeedLabel('');
+    setFeedback(null);
+  }, [open, activeProfile.id]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || phase !== 'tour') return;
     const measure = () => {
       const el = document.querySelector(steps[stepIdx].target);
       if (el) {
@@ -92,15 +122,224 @@ export const OnboardingTour: React.FC<Props> = ({ open, scale, schoolCfg, onClos
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [open, stepIdx]);
+  }, [open, phase, stepIdx]);
 
   if (!open) return null;
 
-  const current = steps[stepIdx];
   const finish = () => {
+    onUpdateProfileCalendar(selectedPortal, feeds);
     localStorage.setItem('notenmanager_tour_done', '1');
     onClose();
   };
+
+  const handleAddFeed = async () => {
+    const cleanUrl = feedUrl.trim();
+    if (!cleanUrl) return;
+    setChecking(true);
+    setFeedback(null);
+    try {
+      const res = await fetchIcalViaProxy(cleanUrl, 'Gesamt', true);
+      if (!res.ok) {
+        setFeedback({ type: 'error', text: res.error || 'Kalender-URL konnte nicht geladen werden.' });
+        return;
+      }
+      const next: ProfileCalendarFeed = {
+        id: `feed-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        label: feedLabel.trim() || portalCfg.defaultLabel || 'Schulkalender',
+        url: cleanUrl,
+        category: 'Gesamt',
+        color: '#005a9e',
+        portal: selectedPortal,
+      };
+      const updatedFeeds = [...feeds, next];
+      setFeeds(updatedFeeds);
+      onUpdateProfileCalendar(selectedPortal, updatedFeeds);
+      setFeedUrl('');
+      setFeedLabel('');
+
+      if (res.outdatedWarning && res.outdatedMessage) {
+        setFeedback({ type: 'warn', text: `Kalender hinzugefügt. Hinweis: ${res.outdatedMessage}` });
+      } else {
+        setFeedback({
+          type: 'success',
+          text: `Kalender hinzugefügt: ${res.upcomingCount} bevorstehende Termine (${res.examCount} Prüfungen erkannt).`,
+        });
+      }
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Abruf fehlgeschlagen.',
+      });
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleRemoveFeed = (id: string) => {
+    const updated = feeds.filter((f) => f.id !== id);
+    setFeeds(updated);
+    onUpdateProfileCalendar(selectedPortal, updated);
+  };
+
+  if (phase === 'portal') {
+    return (
+      <div className="modal-backdrop" onClick={finish}>
+        <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-header">
+            <span className="panel-title">Einrichtung: Termine &amp; Schulportal verbinden</span>
+            <button type="button" className="btn-sm" onClick={finish} aria-label="Schließen">
+              <X size={14} />
+            </button>
+          </div>
+          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              Wähle aus, woher der Bayerische Notenmanager deine Schulaufgaben und Termine beziehen soll. Du kannst die Auswahl jederzeit unter <strong>Kalender &amp; Daten-Import</strong> ändern oder mehrere Kalender-URLs kombinieren.
+            </div>
+
+            <div className="portal-grid" role="radiogroup" aria-label="Schulportal auswählen">
+              {PORTAL_OPTIONS.map((opt) => {
+                const active = selectedPortal === opt.id;
+                return (
+                  <label
+                    key={opt.id}
+                    className={`portal-tile ${active ? 'active' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="onboarding_portal"
+                      checked={active}
+                      onChange={() => {
+                        setSelectedPortal(opt.id);
+                        setFeedback(null);
+                      }}
+                    />
+                    <div>
+                      <div className="portal-tile-title">{opt.name}</div>
+                      <div className="portal-tile-sub">{opt.subtitle}</div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="portal-guide-box">
+              <div style={{ fontWeight: 600, fontSize: 12.5, marginBottom: 5 }}>
+                {portalCfg.name} — Kurzanleitung
+              </div>
+              <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <li>{portalCfg.steps[0]}</li>
+                <li>{portalCfg.steps[1]}</li>
+              </ol>
+            </div>
+
+            {portalCfg.requiresUrl && (
+              <div style={{ border: '1px solid var(--border)', borderRadius: 2, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label className="form-label">Bezeichnung (optional)</label>
+                    <input
+                      value={feedLabel}
+                      onChange={(e) => setFeedLabel(e.target.value)}
+                      placeholder={portalCfg.defaultLabel}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label className="form-label">iCal-URL (.ics / webcal://)</label>
+                    <input
+                      className="mono"
+                      value={feedUrl}
+                      onChange={(e) => setFeedUrl(e.target.value)}
+                      placeholder={portalCfg.placeholder}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn-sm btn-primary"
+                    disabled={checking || !feedUrl.trim()}
+                    onClick={handleAddFeed}
+                  >
+                    <RefreshCw size={12} className={checking ? 'spin' : ''} />
+                    {checking ? 'Prüfe Feed...' : 'URL prüfen & hinzufügen'}
+                  </button>
+                </div>
+
+                {feedback && (
+                  <div
+                    className={`alert ${
+                      feedback.type === 'success'
+                        ? 'alert-success'
+                        : feedback.type === 'warn'
+                        ? 'alert-warn'
+                        : 'alert-error'
+                    }`}
+                  >
+                    {feedback.text}
+                  </div>
+                )}
+
+                {feeds.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
+                    <div className="form-label">Hinterlegte Kalender ({feeds.length})</div>
+                    {feeds.map((f) => (
+                      <div
+                        key={f.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '6px 8px',
+                          border: '1px solid var(--border)',
+                          borderRadius: 2,
+                          background: 'var(--surface-alt)',
+                          fontSize: 12,
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <strong>{f.label}</strong>
+                          <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {f.url}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-sm btn-danger"
+                          onClick={() => handleRemoveFeed(f.id)}
+                          aria-label="Kalender entfernen"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+              <button type="button" onClick={finish}>
+                Direkt zur Übersicht
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  onUpdateProfileCalendar(selectedPortal, feeds);
+                  setPhase('tour');
+                }}
+              >
+                Speichern &amp; Kurze Tour starten
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const current = steps[stepIdx];
 
   // Position the info card smartly below or above the spotlight
   let cardTop = window.innerHeight / 2 - 90;
@@ -147,8 +386,7 @@ export const OnboardingTour: React.FC<Props> = ({ open, scale, schoolCfg, onClos
           <button
             type="button"
             className="btn-sm"
-            disabled={stepIdx === 0}
-            onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+            onClick={() => (stepIdx === 0 ? setPhase('portal') : setStepIdx((i) => Math.max(0, i - 1)))}
           >
             Zurück
           </button>

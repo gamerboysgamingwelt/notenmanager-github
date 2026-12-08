@@ -38,10 +38,13 @@ import {
   saveProfiles,
   SCHOOL_TYPES,
 } from './lib/schoolSystems';
+import { fetchAndMergeProfileFeeds } from './lib/portals';
 import {
   CalendarEvent,
   Grade,
   GradeType,
+  PortalId,
+  ProfileCalendarFeed,
   SchoolProfile,
   SemesterFilter,
   Subject,
@@ -99,6 +102,8 @@ export const App: React.FC = () => {
   const [grades, setGrades] = useState<Grade[]>([]);
   const [simGrades, setSimGrades] = useState<Grade[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [proxyEvents, setProxyEvents] = useState<CalendarEvent[]>([]);
+  const [feedOutdatedNotices, setFeedOutdatedNotices] = useState<string[]>([]);
 
   // UI Controls
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
@@ -271,11 +276,41 @@ export const App: React.FC = () => {
     }
   };
 
+  const loadProfileFeeds = useCallback(
+    async (refresh = false) => {
+      const pFeeds = activeProfile.calendarFeeds || [];
+      if (pFeeds.length === 0) {
+        setProxyEvents([]);
+        setFeedOutdatedNotices([]);
+        return;
+      }
+      const res = await fetchAndMergeProfileFeeds(pFeeds, refresh);
+      setProxyEvents(res.events);
+      setFeedOutdatedNotices(res.outdatedMessages);
+    },
+    [activeProfile.calendarFeeds]
+  );
+
+  useEffect(() => {
+    loadProfileFeeds(false).catch(() => {});
+  }, [loadProfileFeeds]);
+
+  const handleUpdateProfileCalendar = (portal: PortalId, calendarFeeds: ProfileCalendarFeed[]) => {
+    const nextProfiles = profiles.map((p) =>
+      p.id === activeProfile.id ? { ...p, calendarPortal: portal, calendarFeeds } : p
+    );
+    saveProfiles(nextProfiles, activeId);
+    setProfileState({ profiles: nextProfiles, activeId });
+  };
+
   const handleSync = async () => {
     setSyncing(true);
     try {
-      await api('/calendar/sync', { method: 'POST' });
-      await loadData();
+      if (user) {
+        await api('/calendar/sync', { method: 'POST' }).catch(() => {});
+        await loadData();
+      }
+      await loadProfileFeeds(true);
     } finally {
       setSyncing(false);
     }
@@ -483,7 +518,11 @@ export const App: React.FC = () => {
     const evList: CalendarEvent[] = [];
     const exList: CalendarEvent[] = [];
 
-    for (const ev of events) {
+    const combinedEvents = [...events, ...proxyEvents].sort((a, b) =>
+      a.start_date.localeCompare(b.start_date)
+    );
+
+    for (const ev of combinedEvents) {
       const evDay = ev.start_date.slice(0, 10);
       if (evDay < todayLocal) continue;
 
@@ -504,7 +543,7 @@ export const App: React.FC = () => {
       upcomingEvents: evList.slice(0, 6),
       upcomingExams: exList.slice(0, 6),
     };
-  }, [events]);
+  }, [events, proxyEvents]);
 
   if (!authChecked || !minSplashDone) {
     return (
@@ -921,16 +960,21 @@ export const App: React.FC = () => {
               </div>
             </div>
             <div className="dash-card-body">
+              {feedOutdatedNotices.length > 0 && upcomingEvents.length === 0 && (
+                <div className="alert alert-warn" style={{ marginBottom: 8, fontSize: 11.5 }}>
+                  {feedOutdatedNotices[0]}
+                </div>
+              )}
               {upcomingEvents.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Keine anstehenden Termine.{' '}
+                  {feedOutdatedNotices.length === 0 && 'Keine anstehenden Termine. '}
                   <button
                     type="button"
                     className="btn-sm"
-                    style={{ marginTop: 6 }}
+                    style={{ marginTop: 4 }}
                     onClick={() => setCalendarModalOpen(true)}
                   >
-                    iCal verknüpfen
+                    Kalender &amp; Portal einrichten
                   </button>
                 </div>
               ) : (
@@ -1520,6 +1564,8 @@ export const App: React.FC = () => {
         open={tourOpen}
         scale={scale}
         schoolCfg={schoolCfg}
+        activeProfile={activeProfile}
+        onUpdateProfileCalendar={handleUpdateProfileCalendar}
         onClose={() => setTourOpen(false)}
       />
 
@@ -1583,8 +1629,14 @@ export const App: React.FC = () => {
 
       {calendarModalOpen && (
         <CalendarSettingsModal
+          activeProfile={activeProfile}
+          isAuthenticated={Boolean(user)}
+          onUpdateProfileCalendar={handleUpdateProfileCalendar}
           onClose={() => setCalendarModalOpen(false)}
-          onChanged={loadData}
+          onChanged={() => {
+            loadData().catch(() => {});
+            loadProfileFeeds(true).catch(() => {});
+          }}
         />
       )}
 
