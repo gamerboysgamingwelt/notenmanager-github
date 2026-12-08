@@ -17,12 +17,10 @@ RUN npm run build
 
 # Stage 3: Production Runtime
 FROM node:22-alpine
-RUN apk add --no-cache python3 make g++
 WORKDIR /app
 
 COPY backend/package*.json ./backend/
-RUN cd backend && npm install --omit=dev --no-audit --no-fund
-
+COPY --from=backend-builder /app/backend/node_modules ./backend/node_modules
 COPY --from=backend-builder /app/backend/dist ./backend/dist
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
