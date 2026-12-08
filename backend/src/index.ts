@@ -13,7 +13,7 @@ import fs from 'fs';
 
 import { initDatabase } from './db/database';
 import { initWebPush, processScheduledReminders } from './services/pushService';
-import { syncAllFeeds } from './services/icalService';
+import { fetchAndParseExternalIcal, syncAllFeeds } from './services/icalService';
 
 import authRoutes from './routes/auth';
 import subjectRoutes from './routes/subjects';
@@ -71,6 +71,26 @@ app.use('/api/auth/register', authLimiter);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+app.get('/api/ical-proxy', async (req, res) => {
+  const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  const category = typeof req.query.category === 'string' && req.query.category.trim()
+    ? req.query.category.trim()
+    : 'Gesamt';
+  const bypass = req.query.refresh === '1';
+
+  if (!rawUrl) {
+    res.status(400).json({ ok: false, error: 'Parameter "url" fehlt.' });
+    return;
+  }
+
+  const result = await fetchAndParseExternalIcal(rawUrl, category, bypass);
+  if (!result.ok) {
+    res.status(400).json(result);
+    return;
+  }
+  res.json(result);
 });
 
 app.use('/api/auth', authRoutes);

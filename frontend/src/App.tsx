@@ -40,10 +40,13 @@ import {
   saveProfiles,
   SCHOOL_TYPES,
 } from './lib/schoolSystems';
+import { fetchAndMergeProfileFeeds } from './lib/portals';
 import {
   CalendarEvent,
   Grade,
   GradeType,
+  PortalId,
+  ProfileCalendarFeed,
   SchoolProfile,
   SemesterFilter,
   Subject,
@@ -122,12 +125,15 @@ export const App: React.FC = () => {
   const [grades, setGrades] = useState<Grade[]>([]);
   const [simGrades, setSimGrades] = useState<Grade[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [proxyEvents, setProxyEvents] = useState<CalendarEvent[]>([]);
+  const [feedOutdatedNotices, setFeedOutdatedNotices] = useState<string[]>([]);
 
   // UI Controls
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('rsnm_theme') === 'dark' ? 'dark' : 'light'
   );
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const [toolsMenuPos, setToolsMenuPos] = useState<{ top: number; right: number }>({ top: 54, right: 12 });
   const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>(() => {
     const saved = localStorage.getItem('rsnm_a11y_font');
     return saved === 'large' || saved === 'xlarge' ? saved : 'normal';
@@ -295,11 +301,41 @@ export const App: React.FC = () => {
     }
   };
 
+  const loadProfileFeeds = useCallback(
+    async (refresh = false) => {
+      const pFeeds = activeProfile.calendarFeeds || [];
+      if (pFeeds.length === 0) {
+        setProxyEvents([]);
+        setFeedOutdatedNotices([]);
+        return;
+      }
+      const res = await fetchAndMergeProfileFeeds(pFeeds, refresh);
+      setProxyEvents(res.events);
+      setFeedOutdatedNotices(res.outdatedMessages);
+    },
+    [activeProfile.calendarFeeds]
+  );
+
+  useEffect(() => {
+    loadProfileFeeds(false).catch(() => {});
+  }, [loadProfileFeeds]);
+
+  const handleUpdateProfileCalendar = (portal: PortalId, calendarFeeds: ProfileCalendarFeed[]) => {
+    const nextProfiles = profiles.map((p) =>
+      p.id === activeProfile.id ? { ...p, calendarPortal: portal, calendarFeeds } : p
+    );
+    saveProfiles(nextProfiles, activeId);
+    setProfileState({ profiles: nextProfiles, activeId });
+  };
+
   const handleSync = async () => {
     setSyncing(true);
     try {
-      await api('/calendar/sync', { method: 'POST' });
-      await loadData();
+      if (user) {
+        await api('/calendar/sync', { method: 'POST' }).catch(() => {});
+        await loadData();
+      }
+      await loadProfileFeeds(true);
     } finally {
       setSyncing(false);
     }
@@ -507,7 +543,11 @@ export const App: React.FC = () => {
     const evList: CalendarEvent[] = [];
     const exList: CalendarEvent[] = [];
 
-    for (const ev of events) {
+    const combinedEvents = [...events, ...proxyEvents].sort((a, b) =>
+      a.start_date.localeCompare(b.start_date)
+    );
+
+    for (const ev of combinedEvents) {
       const evDay = ev.start_date.slice(0, 10);
       if (evDay < todayLocal) continue;
 
@@ -528,7 +568,7 @@ export const App: React.FC = () => {
       upcomingEvents: evList.slice(0, 6),
       upcomingExams: exList.slice(0, 6),
     };
-  }, [events]);
+  }, [events, proxyEvents]);
 
   if (routeView === 'landing') {
     return (
@@ -758,8 +798,17 @@ export const App: React.FC = () => {
           <div className="tools-menu-wrap" data-tour="import-backup">
             <button
               type="button"
+              aria-expanded={toolsMenuOpen}
+              aria-haspopup="menu"
               className={`topbar-btn ${toolsMenuOpen ? 'active' : ''}`}
-              onClick={() => setToolsMenuOpen((v) => !v)}
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setToolsMenuPos({
+                  top: Math.min(Math.round(rect.bottom + 6), Math.max(54, window.innerHeight - 280)),
+                  right: Math.max(12, Math.round(window.innerWidth - rect.right)),
+                });
+                setToolsMenuOpen((v) => !v);
+              }}
             >
               <span>Werkzeuge ▾</span>
             </button>
@@ -842,6 +891,54 @@ export const App: React.FC = () => {
           </button>
         </div>
       </header>
+      {toolsMenuOpen && (
+        <>
+          <div
+            className="tools-backdrop"
+            onClick={() => setToolsMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            className="tools-dropdown"
+            role="menu"
+            style={{ top: toolsMenuPos.top, right: toolsMenuPos.right }}
+            onClick={() => setToolsMenuOpen(false)}
+          >
+            <button type="button" role="menuitem" onClick={() => setTextImportOpen(true)}>
+              <ClipboardPaste size={13} /> Smart Text-Import
+            </button>
+            <button type="button" role="menuitem" onClick={() => setScannerModalOpen(true)}>
+              <FileScan size={13} /> Zeugnis-Scanner (PDF/OCR)
+            </button>
+            <button type="button" role="menuitem" onClick={() => setSettingsModal({ open: true, tab: 'backup' })}>
+              <Database size={13} /> Backup (JSON)
+            </button>
+            <button type="button" role="menuitem" onClick={() => window.print()}>
+              <Printer size={13} /> Drucken / PDF
+            </button>
+            <div className="tools-divider" />
+            <button type="button" role="menuitem" onClick={() => setInfoModalOpen(true)}>
+              <BookOpen size={13} /> Bayern-Schul-Guide &amp; Ferien
+            </button>
+            <button type="button" role="menuitem" onClick={() => setTourOpen(true)}>
+              <HelpCircle size={13} /> Einführungstour (? Tour)
+            </button>
+            <div className="tools-divider" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() =>
+                setFontScale((v) => (v === 'normal' ? 'large' : v === 'large' ? 'xlarge' : 'normal'))
+              }
+            >
+              Schriftgröße: {fontScale === 'normal' ? 'Normal → A+' : fontScale === 'large' ? 'Groß → A++' : 'Sehr groß → A'}
+            </button>
+            <button type="button" role="menuitem" onClick={() => setHighContrast((v) => !v)}>
+              Hoher Kontrast: {highContrast ? 'An' : 'Aus'}
+            </button>
+          </div>
+        </>
+      )}
       <div className="bavaria-strip" aria-hidden="true" />
 
       <main id="main-content" className="container fade-in">
@@ -906,25 +1003,48 @@ export const App: React.FC = () => {
               </button>
             </div>
             <div className="dash-card-body">
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-                <div
-                  className={`num ${overallAvg !== null ? getScaleColorClass(overallAvg, scale) : ''}`}
-                  style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}
-                >
-                  {overallAvg !== null
-                    ? scale === '0-15'
-                      ? `${formatAvg(overallAvg)} Pkt.`
-                      : `Ø ${formatAvg(overallAvg)}`
-                    : '–'}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <img
+                  src={
+                    overallAvg === null
+                      ? '/assets/empty-grades.jpg'
+                      : regStatus.level === 'bad' || regStatus.level === 'warn'
+                      ? '/assets/status-risk.jpg'
+                      : '/assets/status-safe.jpg'
+                  }
+                  alt="Notenstatus Maskottchen"
+                  style={{
+                    width: 62,
+                    height: 62,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    flexShrink: 0,
+                    background: '#fff',
+                    border: '1px solid var(--border)',
+                  }}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+                    <div
+                      className={`num ${overallAvg !== null ? getScaleColorClass(overallAvg, scale) : ''}`}
+                      style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}
+                    >
+                      {overallAvg !== null
+                        ? scale === '0-15'
+                          ? `${formatAvg(overallAvg)} Pkt.`
+                          : `Ø ${formatAvg(overallAvg)}`
+                        : '–'}
+                    </div>
+                    {scale === '0-15' && overallAvg !== null && (
+                      <span className="badge badge-primary num">
+                        ≈ Note {pointsToAbiGrade(overallAvg).toFixed(1).replace('.', ',')}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontWeight: 600, fontSize: 12.5, marginTop: 2 }}>{regStatus.headline}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{regStatus.detail}</div>
                 </div>
-                {scale === '0-15' && overallAvg !== null && (
-                  <span className="badge badge-primary num">
-                    ≈ Note {pointsToAbiGrade(overallAvg).toFixed(1).replace('.', ',')}
-                  </span>
-                )}
               </div>
-              <div style={{ fontWeight: 600, fontSize: 12.5 }}>{regStatus.headline}</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{regStatus.detail}</div>
               {riskTip && (
                 <div style={{ fontSize: 11.5, color: 'var(--primary)', marginTop: 2, fontWeight: 500 }}>
                   {riskTip}
@@ -947,16 +1067,21 @@ export const App: React.FC = () => {
               </div>
             </div>
             <div className="dash-card-body">
+              {feedOutdatedNotices.length > 0 && upcomingEvents.length === 0 && (
+                <div className="alert alert-warn" style={{ marginBottom: 8, fontSize: 11.5 }}>
+                  {feedOutdatedNotices[0]}
+                </div>
+              )}
               {upcomingEvents.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Keine anstehenden Termine.{' '}
+                  {feedOutdatedNotices.length === 0 && 'Keine anstehenden Termine. '}
                   <button
                     type="button"
                     className="btn-sm"
-                    style={{ marginTop: 6 }}
+                    style={{ marginTop: 4 }}
                     onClick={() => setCalendarModalOpen(true)}
                   >
-                    iCal verknüpfen
+                    Kalender &amp; Portal einrichten
                   </button>
                 </div>
               ) : (
@@ -1229,14 +1354,38 @@ export const App: React.FC = () => {
           )}
 
           {subjects.length === 0 ? (
-            <div className="panel-body" style={{ color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div>
-                Noch keine Fächer vorhanden. Lade die bayerischen Standardfächer oder importiere deine Noten per Text-Import / Zeugnis-Scanner.
-              </div>
-              <div>
-                <button type="button" className="btn-primary" onClick={handleSeedDefaults}>
-                  Bayerische Standardfächer anlegen
-                </button>
+            <div
+              className="panel-body"
+              style={{
+                color: 'var(--text-muted)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <img
+                src="/assets/empty-grades.jpg"
+                alt="Noch keine Fächer vorhanden"
+                style={{
+                  width: 84,
+                  height: 84,
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  flexShrink: 0,
+                  background: '#fff',
+                  border: '1px solid var(--border)',
+                }}
+              />
+              <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div>
+                  Noch keine Fächer vorhanden. Lade die bayerischen Standardfächer oder importiere deine Noten per Text-Import / Zeugnis-Scanner.
+                </div>
+                <div>
+                  <button type="button" className="btn-primary" onClick={handleSeedDefaults}>
+                    Bayerische Standardfächer anlegen
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
@@ -1523,6 +1672,8 @@ export const App: React.FC = () => {
         open={tourOpen}
         scale={scale}
         schoolCfg={schoolCfg}
+        activeProfile={activeProfile}
+        onUpdateProfileCalendar={handleUpdateProfileCalendar}
         onClose={() => setTourOpen(false)}
       />
 
@@ -1586,8 +1737,14 @@ export const App: React.FC = () => {
 
       {calendarModalOpen && (
         <CalendarSettingsModal
+          activeProfile={activeProfile}
+          isAuthenticated={Boolean(user)}
+          onUpdateProfileCalendar={handleUpdateProfileCalendar}
           onClose={() => setCalendarModalOpen(false)}
-          onChanged={loadData}
+          onChanged={() => {
+            loadData().catch(() => {});
+            loadProfileFeeds(true).catch(() => {});
+          }}
         />
       )}
 
