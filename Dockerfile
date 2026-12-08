@@ -10,7 +10,7 @@ RUN npm run build
 FROM node:22-alpine AS backend-builder
 RUN apk add --no-cache python3 make g++
 WORKDIR /app/backend
-COPY backend/package*.json ./
+COPY backend/package.json ./
 RUN npm install --no-audit --no-fund
 COPY backend/ ./
 RUN npm run build
