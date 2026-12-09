@@ -1141,29 +1141,21 @@ export const App: React.FC = () => {
           {/* c) Anstehende Leistungsnachweise */}
           <div className="dash-card accent-exam">
             <div className="dash-card-header">
-              <span>Anstehende Leistungsnachweise</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>Anstehende Leistungsnachweise</span>
                 <span className="badge badge-exam num">{upcomingExams.length}</span>
-                <button
-                  type="button"
-                  className="btn-sm"
-                  title="Klassenarbeiten aus Schulmanager (Screenshot oder Text) importieren"
-                  onClick={() => setSchulmanagerImportOpen(true)}
-                >
-                  Aus Schulmanager importieren
-                </button>
-                <button
-                  type="button"
-                  className="btn-sm"
-                  title="Prüfung manuell eintragen"
-                  onClick={() => {
+              </div>
+              <button
+                type="button"
+                className="btn-sm"
+                title="Prüfung manuell eintragen"
+                onClick={() => {
                     setManualExamOpen((v) => !v);
                     if (!meSubject && subjects[0]) setMeSubject(subjects[0].short_name);
                   }}
                 >
                   <Plus size={11} /> Prüfung
                 </button>
-              </div>
             </div>
             <div className="dash-card-body">
               {manualExamOpen && (
@@ -1253,6 +1245,14 @@ export const App: React.FC = () => {
                   })}
                 </div>
               )}
+              <button
+                type="button"
+                className="btn-sm"
+                style={{ width: '100%', marginTop: 8, justifyContent: 'center' }}
+                onClick={() => setSchulmanagerImportOpen(true)}
+              >
+                Aus Schulmanager importieren
+              </button>
             </div>
           </div>
         </section>
