@@ -75,6 +75,8 @@ import { ParentShareModal } from './components/ParentShareModal';
 import { ScansModal } from './components/ScansModal';
 import { LandingPage } from './pages/LandingPage';
 import { ParentView } from './pages/ParentView';
+import { SchulmanagerImportModal } from './components/SchulmanagerImportModal';
+import { ParsedSchulmanagerExam } from './lib/schulmanagerParser';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -194,6 +196,7 @@ export const App: React.FC = () => {
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [examCalcOpen, setExamCalcOpen] = useState(false);
   const [manualExamOpen, setManualExamOpen] = useState(false);
+  const [schulmanagerImportOpen, setSchulmanagerImportOpen] = useState(false);
   const [meSubject, setMeSubject] = useState('');
   const [meTitle, setMeTitle] = useState('');
   const [meDate, setMeDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -1108,8 +1111,16 @@ export const App: React.FC = () => {
           <div className="dash-card accent-exam">
             <div className="dash-card-header">
               <span>Anstehende Leistungsnachweise</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
                 <span className="badge badge-exam num">{upcomingExams.length}</span>
+                <button
+                  type="button"
+                  className="btn-sm"
+                  title="Klassenarbeiten aus Schulmanager (Screenshot oder Text) importieren"
+                  onClick={() => setSchulmanagerImportOpen(true)}
+                >
+                  Aus Schulmanager importieren
+                </button>
                 <button
                   type="button"
                   className="btn-sm"
@@ -1744,6 +1755,48 @@ export const App: React.FC = () => {
           onChanged={() => {
             loadData().catch(() => {});
             loadProfileFeeds(true).catch(() => {});
+          }}
+        />
+      )}
+
+      {schulmanagerImportOpen && (
+        <SchulmanagerImportModal
+          subjects={subjects}
+          onClose={() => setSchulmanagerImportOpen(false)}
+          onImport={async (items: ParsedSchulmanagerExam[]) => {
+            if (user) {
+              for (const item of items) {
+                const title = item.lesson ? `${item.examType} (${item.lesson})` : item.examType;
+                await api('/calendar/manual-exam', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    title,
+                    date: item.date,
+                    subject_hint: item.subjectHint,
+                  }),
+                });
+              }
+              await loadData();
+            } else {
+              const nowId = Date.now();
+              const newLocalEvents: CalendarEvent[] = items.map((item, idx) => ({
+                id: nowId + idx,
+                feed_id: 0,
+                uid: `sm-local-${nowId}-${idx}`,
+                title: item.lesson ? `${item.examType} (${item.lesson})` : item.examType,
+                description: item.lesson || '',
+                location: '',
+                start_date: `${item.date}T08:00:00`,
+                end_date: null,
+                all_day: 1,
+                category: 'Schulmanager',
+                color: '#dc2626',
+                is_exam: 1,
+                subject_hint: item.subjectHint,
+                has_grade: 0,
+              }));
+              setEvents((prev) => [...prev, ...newLocalEvents]);
+            }
           }}
         />
       )}
