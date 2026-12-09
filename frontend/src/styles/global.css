@@ -279,6 +279,23 @@ button:disabled {
   padding: 6px 0;
 }
 
+.app-subbar {
+  background: #0e3b68;
+  color: #dbe8f5;
+  padding: 8px 18px;
+  border-bottom: 1px solid #092a4c;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+.app-subbar strong {
+  color: #ffffff;
+}
+
 .seg-group {
   display: inline-flex;
   border: 1px solid rgba(255, 255, 255, 0.28);
@@ -695,22 +712,20 @@ button:disabled {
   margin: 0;
 }
 
-/* Auth Page / Startseite */
+/* Auth Page / App-Login */
 .auth-wrapper {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.auth-wrapper-inner {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 28px 16px;
-  background-color: var(--bg);
-  background-image:
-    repeating-linear-gradient(
-      -45deg,
-      rgba(0, 136, 206, 0.055) 0px,
-      rgba(0, 136, 206, 0.055) 24px,
-      transparent 24px,
-      transparent 48px
-    );
 }
 
 .auth-layout {

@@ -950,7 +950,30 @@ export const App: React.FC = () => {
           </div>
         </>
       )}
-      <div className="bavaria-strip" aria-hidden="true" />
+      <div className="app-subbar">
+        <span>
+          <strong>{schoolCfg.name}</strong> · Schuljahr {effectiveUser.school_year || '2026/2027'}
+          {effectiveUser.school_class ? ` · Klasse ${effectiveUser.school_class}` : ''}
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            className="topbar-btn"
+            style={{ padding: '3px 9px', fontSize: 12 }}
+            onClick={() => setAppImportOpen(true)}
+          >
+            App-Import (CSV / OCR)
+          </button>
+          <button
+            type="button"
+            className="btn-accent"
+            style={{ padding: '4px 10px', fontSize: 12 }}
+            onClick={() => setGradeModal({ open: true, grade: null })}
+          >
+            + Note eintragen
+          </button>
+        </div>
+      </div>
 
       <main id="main-content" className="container fade-in">
         {guestMode && !user && (

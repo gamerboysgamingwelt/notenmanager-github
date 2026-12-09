@@ -127,7 +127,44 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
 
   return (
     <div className="auth-wrapper">
-      <div className="auth-layout">
+      <header className="topbar">
+        <div className="brand">
+          <span
+            style={{
+              width: 30,
+              height: 30,
+              background: '#fff',
+              borderRadius: 3,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            <img src="/logo.png" alt="Bayerischer Notenmanager" style={{ width: 26, height: 26, objectFit: 'cover' }} />
+          </span>
+          <span>Bayerischer Notenmanager</span>
+        </div>
+        <div className="topbar-actions">
+          <a href="/" className="topbar-btn" style={{ textDecoration: 'none' }}>
+            Zur Startseite
+          </a>
+          {onLocalGuest && (
+            <button type="button" className="btn-accent" style={{ padding: '5px 12px', fontSize: 12.5 }} onClick={() => onLocalGuest()}>
+              Ohne Konto starten
+            </button>
+          )}
+        </div>
+      </header>
+      <div className="app-subbar">
+        <span>
+          <strong>Anmeldung &amp; Einrichtung</strong> — Kostenlos, DSGVO-konform und ohne Werbung.
+        </span>
+        <span>Realschule · Gymnasium · FOS/BOS · Mittelschule</span>
+      </div>
+
+      <div className="auth-wrapper-inner">
+        <div className="auth-layout">
         <section className="auth-hero" aria-label="Funktionen des Bayern Notenmanagers">
           <div className="auth-hero-card">
             <div className="auth-hero-banner">
@@ -411,6 +448,7 @@ export const AuthView: React.FC<Props> = ({ onAuth, onLocalGuest }) => {
             )}
           </div>
         </div>
+          </div>
         </div>
       </div>
     </div>
