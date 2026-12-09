@@ -77,6 +77,8 @@ import { LandingPage } from './pages/LandingPage';
 import { ParentView } from './pages/ParentView';
 import { SchulmanagerImportModal } from './components/SchulmanagerImportModal';
 import { ParsedSchulmanagerExam } from './lib/schulmanagerParser';
+import { AppImportModal, AppImportMode } from './components/AppImportModal';
+import { ImportedGradeRow } from './lib/appImportParser';
 import { SharePage } from './pages/SharePage';
 
 export const App: React.FC = () => {
@@ -88,7 +90,7 @@ export const App: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [guestMode, setGuestMode] = useState<boolean>(false);
-  const resolveRouteView = (): 'landing' | 'app' | 'parent' => {
+  const [routeView, setRouteView] = useState<'landing' | 'app' | 'parent'>(() => {
     const p = window.location.pathname;
     const qs = new URLSearchParams(window.location.search);
     if (qs.get('role') === 'parent' || qs.get('parentCode')) return 'parent';
@@ -101,14 +103,7 @@ export const App: React.FC = () => {
       return 'landing';
     }
     return 'app';
-  };
-  const [routeView, setRouteView] = useState<'landing' | 'app' | 'parent'>(resolveRouteView);
-
-  useEffect(() => {
-    const onPopState = () => setRouteView(resolveRouteView());
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  });
   const [parentShareOpen, setParentShareOpen] = useState(false);
   const [scansModal, setScansModal] = useState<{ open: boolean; gradeId?: number }>({ open: false });
   const [scanGradeIds, setScanGradeIds] = useState<Set<number>>(new Set());
@@ -204,6 +199,9 @@ export const App: React.FC = () => {
   const [examCalcOpen, setExamCalcOpen] = useState(false);
   const [manualExamOpen, setManualExamOpen] = useState(false);
   const [schulmanagerImportOpen, setSchulmanagerImportOpen] = useState(false);
+  const [appImportOpen, setAppImportOpen] = useState<boolean>(() =>
+    window.location.search.includes('import=1')
+  );
   const [meSubject, setMeSubject] = useState('');
   const [meTitle, setMeTitle] = useState('');
   const [meDate, setMeDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -583,13 +581,17 @@ export const App: React.FC = () => {
   if (routeView === 'landing') {
     return (
       <LandingPage
-        hasExistingData={Boolean(user || grades.length > 0)}
-        onOpenApp={(role) => {
+        onOpenApp={(role, options) => {
           if (role === 'parent') {
             window.history.pushState({}, '', '/app?role=parent');
             setRouteView('parent');
           } else {
-            window.history.pushState({}, '', '/app');
+            if (options?.openImport) {
+              setAppImportOpen(true);
+              window.history.pushState({}, '', '/app?import=1');
+            } else {
+              window.history.pushState({}, '', '/app');
+            }
             setRouteView('app');
           }
         }}
@@ -915,6 +917,9 @@ export const App: React.FC = () => {
             style={{ top: toolsMenuPos.top, right: toolsMenuPos.right }}
             onClick={() => setToolsMenuOpen(false)}
           >
+            <button type="button" role="menuitem" onClick={() => setAppImportOpen(true)}>
+              <Database size={13} /> Daten aus anderer App importieren
+            </button>
             <button type="button" role="menuitem" onClick={() => setTextImportOpen(true)}>
               <ClipboardPaste size={13} /> Smart Text-Import
             </button>
@@ -1804,6 +1809,102 @@ export const App: React.FC = () => {
                 has_grade: 0,
               }));
               setEvents((prev) => [...prev, ...newLocalEvents]);
+            }
+          }}
+        />
+      )}
+
+      {appImportOpen && (
+        <AppImportModal
+          subjects={subjects}
+          scale={scale}
+          onClose={() => setAppImportOpen(false)}
+          onImport={async (rows: ImportedGradeRow[], mode: AppImportMode) => {
+            if (user) {
+              if (mode === 'replace') {
+                for (const g of grades) {
+                  await api(`/grades/${g.id}`, { method: 'DELETE' }).catch(() => {});
+                }
+              }
+              const existingMap = new Map<string, number>();
+              for (const s of subjects) {
+                existingMap.set(s.short_name.toLowerCase(), s.id);
+                existingMap.set(s.full_name.toLowerCase(), s.id);
+              }
+              for (const r of rows) {
+                let subjId =
+                  existingMap.get(r.subjectShort.toLowerCase()) ||
+                  existingMap.get(r.subjectName.toLowerCase());
+                if (!subjId) {
+                  const created = await api<{ subject: Subject }>('/subjects', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      short_name: r.subjectShort || r.subjectName.slice(0, 8),
+                      full_name: r.subjectName,
+                      teacher: '',
+                      is_promotion_subject: true,
+                      weighting_mode: '2:1',
+                    }),
+                  });
+                  subjId = created.subject.id;
+                  existingMap.set(created.subject.short_name.toLowerCase(), subjId);
+                  existingMap.set(created.subject.full_name.toLowerCase(), subjId);
+                }
+                await api('/grades', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    subject_id: subjId,
+                    value: r.value,
+                    weight: r.weight,
+                    type: r.type,
+                    date: r.date,
+                    note: r.note,
+                    semester: semester === '2' ? '2' : '1',
+                  }),
+                });
+              }
+              await loadData();
+            } else {
+              const baseSubjects = [...subjects];
+              const existingMap = new Map<string, number>();
+              for (const s of baseSubjects) {
+                existingMap.set(s.short_name.toLowerCase(), s.id);
+                existingMap.set(s.full_name.toLowerCase(), s.id);
+              }
+              let nextSubjId = Math.max(100, ...baseSubjects.map((s) => s.id)) + 1;
+              let nextGradeId = Date.now();
+              const newGrades: Grade[] = [];
+              for (const r of rows) {
+                let subjId =
+                  existingMap.get(r.subjectShort.toLowerCase()) ||
+                  existingMap.get(r.subjectName.toLowerCase());
+                if (!subjId) {
+                  subjId = nextSubjId++;
+                  const newSubj: Subject = {
+                    id: subjId,
+                    short_name: r.subjectShort || r.subjectName.slice(0, 8),
+                    full_name: r.subjectName,
+                    teacher: '',
+                    is_promotion_subject: 1,
+                    weighting_mode: '2:1',
+                  };
+                  baseSubjects.push(newSubj);
+                  existingMap.set(newSubj.short_name.toLowerCase(), subjId);
+                  existingMap.set(newSubj.full_name.toLowerCase(), subjId);
+                }
+                newGrades.push({
+                  id: nextGradeId++,
+                  subject_id: subjId,
+                  value: r.value,
+                  weight: r.weight,
+                  type: r.type,
+                  date: r.date,
+                  note: r.note,
+                  semester: semester === '2' ? '2' : '1',
+                });
+              }
+              setSubjects(baseSubjects);
+              setGrades(mode === 'replace' ? newGrades : [...grades, ...newGrades]);
             }
           }}
         />
