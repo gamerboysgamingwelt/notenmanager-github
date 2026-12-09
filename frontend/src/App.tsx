@@ -581,17 +581,12 @@ export const App: React.FC = () => {
   if (routeView === 'landing') {
     return (
       <LandingPage
-        onOpenApp={(role, options) => {
+        onOpenApp={(role) => {
           if (role === 'parent') {
             window.history.pushState({}, '', '/app?role=parent');
             setRouteView('parent');
           } else {
-            if (options?.openImport) {
-              setAppImportOpen(true);
-              window.history.pushState({}, '', '/app?import=1');
-            } else {
-              window.history.pushState({}, '', '/app');
-            }
+            window.history.pushState({}, '', '/app');
             setRouteView('app');
           }
         }}
