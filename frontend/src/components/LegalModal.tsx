@@ -9,7 +9,13 @@ interface Props {
 export const LegalModal: React.FC<Props> = ({ tab, onClose }) => {
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={tab === 'datenschutz' ? 'Datenschutzerklärung (DSGVO)' : 'Impressum'}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <span className="panel-title">
             <ShieldCheck size={15} />{' '}

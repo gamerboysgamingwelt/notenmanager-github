@@ -88,7 +88,7 @@ export const App: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [guestMode, setGuestMode] = useState<boolean>(false);
-  const [routeView, setRouteView] = useState<'landing' | 'app' | 'parent'>(() => {
+  const resolveRouteView = (): 'landing' | 'app' | 'parent' => {
     const p = window.location.pathname;
     const qs = new URLSearchParams(window.location.search);
     if (qs.get('role') === 'parent' || qs.get('parentCode')) return 'parent';
@@ -101,7 +101,14 @@ export const App: React.FC = () => {
       return 'landing';
     }
     return 'app';
-  });
+  };
+  const [routeView, setRouteView] = useState<'landing' | 'app' | 'parent'>(resolveRouteView);
+
+  useEffect(() => {
+    const onPopState = () => setRouteView(resolveRouteView());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [parentShareOpen, setParentShareOpen] = useState(false);
   const [scansModal, setScansModal] = useState<{ open: boolean; gradeId?: number }>({ open: false });
   const [scanGradeIds, setScanGradeIds] = useState<Set<number>>(new Set());
@@ -576,6 +583,7 @@ export const App: React.FC = () => {
   if (routeView === 'landing') {
     return (
       <LandingPage
+        hasExistingData={Boolean(user || grades.length > 0)}
         onOpenApp={(role) => {
           if (role === 'parent') {
             window.history.pushState({}, '', '/app?role=parent');
