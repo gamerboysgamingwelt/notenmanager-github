@@ -233,23 +233,25 @@ button:disabled {
 }
 
 .topbar-btn {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  padding: 5px 10px;
-  font-size: 12.5px;
-  border-radius: var(--radius);
+  background: transparent;
+  color: #e2ecf6;
+  border: 1px solid transparent;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 4px;
 }
 
 .topbar-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: transparent;
 }
 
 .topbar-btn.active {
-  background: #ffffff;
-  color: #15528d;
-  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.32);
   font-weight: 600;
 }
 
@@ -335,50 +337,44 @@ button:disabled {
 .dash-cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  background: var(--border);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: 12px;
-  overflow: hidden;
+  gap: 16px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  margin-bottom: 18px;
+  overflow: visible;
 }
 
 .dash-card {
   background: var(--surface);
-  border: none;
-  border-left: 3px solid var(--primary);
-  border-radius: 0;
-  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
 }
 
-.dash-card.accent-good { border-left-color: var(--good); }
-.dash-card.accent-warn { border-left-color: #d97706; }
-.dash-card.accent-bad { border-left-color: var(--bad); }
-.dash-card.accent-blue { border-left-color: var(--primary); }
-.dash-card.accent-exam { border-left-color: #dc2626; }
-
 .dash-card-header {
-  padding: 9px 12px;
+  padding: 13px 16px 10px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--text);
 }
 
 .dash-card-body {
-  padding: 12px;
+  padding: 14px 16px 16px;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 /* Main Panel & Table */
@@ -478,31 +474,31 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
+  padding: 4px 8px;
   font-size: 12px;
-  font-weight: 600;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  font-weight: 700;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: var(--surface-alt);
   cursor: pointer;
 }
 
 .grade-chip.grade-good {
-  background: var(--good-bg);
-  border-color: var(--good-border);
-  color: var(--good);
+  background: #16a34a;
+  border-color: #15803d;
+  color: #ffffff;
 }
 
 .grade-chip.grade-mid {
-  background: var(--mid-bg);
-  border-color: var(--mid-border);
-  color: var(--mid);
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #111827;
 }
 
 .grade-chip.grade-bad {
-  background: var(--bad-bg);
-  border-color: var(--bad-border);
-  color: var(--bad);
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
 }
 
 .grade-chip.grade-sim {
