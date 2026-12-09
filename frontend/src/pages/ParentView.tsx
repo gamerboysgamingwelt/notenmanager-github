@@ -134,10 +134,18 @@ export const ParentView: React.FC<Props> = ({ initialCode, onSwitchToStudent }) 
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <Users size={16} strokeWidth={1.5} />
-          <span>Bayern Notenmanager — Eltern-Ansicht (Nur Lesen)</span>
+      <header className="sm-topbar">
+        <div className="sm-topbar-left">
+          <div className="brand">
+            <span className="sm-logo-box">
+              <img src="/logo.png" alt="Bayerischer Notenmanager" />
+            </span>
+            <span>Bayerischer Notenmanager — Eltern-Ansicht</span>
+          </div>
+          <span className="sm-school-pill" style={{ cursor: 'default' }}>
+            <Users size={12} />
+            <span>Nur-Lese-Modus</span>
+          </span>
         </div>
         <div className="topbar-actions">
           <button type="button" className="topbar-btn" onClick={onSwitchToStudent}>
@@ -145,7 +153,6 @@ export const ParentView: React.FC<Props> = ({ initialCode, onSwitchToStudent }) 
           </button>
         </div>
       </header>
-      <div className="bavaria-strip" aria-hidden="true" />
 
       <main className="container">
         {/* Kinder-Verknüpfung */}

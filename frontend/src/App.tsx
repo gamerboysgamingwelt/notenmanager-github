@@ -6,17 +6,22 @@ import {
   BookOpen,
   Calculator,
   Calendar,
+  CalendarCheck,
   CheckSquare,
   ClipboardPaste,
   Clock,
   Cloud,
   Database,
+  Download,
+  FileInput,
   FileScan,
   FileText,
   FlaskConical,
   GraduationCap,
   HelpCircle,
+  LayoutDashboard,
   LogOut,
+  Menu,
   Moon,
   Pencil,
   Plus,
@@ -24,7 +29,9 @@ import {
   RefreshCw,
   Settings,
   Sun,
+  User as UserIcon,
   Users,
+  X,
 } from 'lucide-react';
 import { api } from './lib/api';
 import { formatAvg, getGradeShortLabel, GRADE_TYPES } from './lib/grades';
@@ -90,7 +97,7 @@ export const App: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [guestMode, setGuestMode] = useState<boolean>(false);
-  const [routeView, setRouteView] = useState<'landing' | 'app' | 'parent'>(() => {
+  const resolveRouteView = (): 'landing' | 'app' | 'parent' => {
     const p = window.location.pathname;
     const qs = new URLSearchParams(window.location.search);
     if (qs.get('role') === 'parent' || qs.get('parentCode')) return 'parent';
@@ -103,7 +110,14 @@ export const App: React.FC = () => {
       return 'landing';
     }
     return 'app';
-  });
+  };
+  const [routeView, setRouteView] = useState<'landing' | 'app' | 'parent'>(resolveRouteView);
+
+  useEffect(() => {
+    const onPopState = () => setRouteView(resolveRouteView());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [parentShareOpen, setParentShareOpen] = useState(false);
   const [scansModal, setScansModal] = useState<{ open: boolean; gradeId?: number }>({ open: false });
   const [scanGradeIds, setScanGradeIds] = useState<Set<number>>(new Set());
@@ -136,8 +150,7 @@ export const App: React.FC = () => {
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('rsnm_theme') === 'dark' ? 'dark' : 'light'
   );
-  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
-  const [toolsMenuPos, setToolsMenuPos] = useState<{ top: number; right: number }>({ top: 54, right: 12 });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>(() => {
     const saved = localStorage.getItem('rsnm_a11y_font');
     return saved === 'large' || saved === 'xlarge' ? saved : 'normal';
@@ -581,6 +594,7 @@ export const App: React.FC = () => {
   if (routeView === 'landing') {
     return (
       <LandingPage
+        hasExistingData={Boolean(user || grades.length > 0)}
         onOpenApp={(role) => {
           if (role === 'parent') {
             window.history.pushState({}, '', '/app?role=parent');
@@ -610,19 +624,21 @@ export const App: React.FC = () => {
   if (!authChecked || !minSplashDone) {
     return (
       <div className="splash-screen">
-        <div className="splash-logo-ring">
-          <img src="/logo.png" alt="Bayern Notenmanager" />
-        </div>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontWeight: 700, fontSize: 18, color: 'var(--primary)' }}>
-            Bayern Notenmanager
+        <div className="splash-card">
+          <div className="splash-logo-box">
+            <img src="/logo.png" alt="Bayerischer Notenmanager" />
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 3 }}>
-            Noten, Vorrückung & Kalender werden geladen...
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--primary)' }}>
+              Bayerischer Notenmanager
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 3 }}>
+              Portal wird geladen...
+            </div>
           </div>
-        </div>
-        <div className="splash-bar">
-          <div className="splash-bar-fill" />
+          <div className="splash-bar">
+            <div className="splash-bar-fill" />
+          </div>
         </div>
       </div>
     );
@@ -637,6 +653,14 @@ export const App: React.FC = () => {
         }}
         onLocalGuest={() => {
           setGuestMode(true);
+        }}
+        onOpenParent={() => {
+          window.history.pushState({}, '', '/app?role=parent');
+          setRouteView('parent');
+        }}
+        onOpenLanding={() => {
+          window.history.pushState({}, '', '/');
+          setRouteView('landing');
         }}
       />
     );
@@ -732,28 +756,46 @@ export const App: React.FC = () => {
       return 0;
     });
 
+  const closeSidebar = () => setSidebarOpen(false);
+
+  const semesterLabel =
+    semester === '1' ? '1. Halbjahr' : semester === '2' ? '2. Halbjahr' : 'Ganzes Schuljahr';
+
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
         Zum Hauptinhalt springen
       </a>
-      {/* Straffe Top-Leiste in Bayerisch-Blau (#005a9e) */}
-      <header className="topbar" data-tour="topbar">
-        <div className="brand">
-          <img
-            src="/logo.png"
-            alt="Bayern Notenmanager"
-            style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', background: '#fff' }}
-          />
-          <span>Bayern Notenmanager</span>
-          {effectiveUser.is_admin && (
-            <span className="topbar-btn active" style={{ fontSize: 10.5, padding: '2px 6px' }}>
-              ADMIN / DEV
-            </span>
-          )}
+
+      {/* Schulmanager-Style Topbar (#15528d) */}
+      <header className="sm-topbar" data-tour="topbar">
+        <div className="sm-topbar-left">
           <button
             type="button"
-            className="topbar-btn"
+            className="sm-menu-btn"
+            aria-label={sidebarOpen ? 'Navigation schließen' : 'Navigation öffnen'}
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen((v) => !v)}
+          >
+            {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+
+          <div className="brand">
+            <span className="sm-logo-box">
+              <img src="/logo.png" alt="Bayerischer Notenmanager" />
+            </span>
+            <span className="sm-brand-text">Bayerischer Notenmanager</span>
+          </div>
+
+          {effectiveUser.is_admin && (
+            <span className="topbar-btn active hide-mobile" style={{ fontSize: 10.5, padding: '2px 6px' }}>
+              ADMIN
+            </span>
+          )}
+
+          <button
+            type="button"
+            className="sm-school-pill"
             onClick={() => setProfileModalOpen(true)}
             title="Schulart & Profil wechseln"
           >
@@ -782,98 +824,23 @@ export const App: React.FC = () => {
             ))}
           </div>
 
-          <button type="button" className="topbar-btn" onClick={() => setTimetableOpen(true)}>
-            <Clock size={13} />
-            <span>Stundenplan</span>
-          </button>
-
-          <button type="button" className="topbar-btn" onClick={() => setTasksOpen(true)}>
-            <CheckSquare size={13} />
-            <span>Aufgaben{openTasksCount > 0 ? ` (${openTasksCount})` : ''}</span>
-          </button>
-
           <button
             type="button"
-            data-tour="sim-toggle"
-            className={`topbar-btn ${simMode ? 'sim-active' : ''}`}
-            onClick={() => setSimMode((v) => !v)}
+            className="btn-accent btn-sm"
+            disabled={subjects.length === 0}
+            onClick={() =>
+              setGradeModal({ open: true, grade: null, defaultSubjectId: subjects[0]?.id })
+            }
+            title="Neue Note eintragen"
           >
-            <FlaskConical size={13} />
-            <span>{simMode ? `Simulation (${simGrades.length})` : 'Simulation'}</span>
+            <Plus size={13} />
+            <span className="hide-mobile">Note</span>
           </button>
 
-          {/* Aufgeräumtes Werkzeuge-Menü statt überladener Top-Leiste */}
-          <div className="tools-menu-wrap" data-tour="import-backup">
-            <button
-              type="button"
-              aria-expanded={toolsMenuOpen}
-              aria-haspopup="menu"
-              className={`topbar-btn ${toolsMenuOpen ? 'active' : ''}`}
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                setToolsMenuPos({
-                  top: Math.min(Math.round(rect.bottom + 6), Math.max(54, window.innerHeight - 280)),
-                  right: Math.max(12, Math.round(window.innerWidth - rect.right)),
-                });
-                setToolsMenuOpen((v) => !v);
-              }}
-            >
-              <span>Werkzeuge ▾</span>
-            </button>
-            {toolsMenuOpen && (
-              <div className="tools-dropdown" onClick={() => setToolsMenuOpen(false)}>
-                <button type="button" onClick={() => setScansModal({ open: true })}>
-                  <FileText size={13} /> Abgelegte Scans
-                </button>
-                {user && (
-                  <button type="button" onClick={() => setParentShareOpen(true)}>
-                    <Users size={13} /> Mit Eltern teilen
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.history.pushState({}, '', '/app?role=parent');
-                    setRouteView('parent');
-                  }}
-                >
-                  <Users size={13} /> Zur Eltern-Ansicht wechseln
-                </button>
-                <div className="tools-divider" />
-                <button type="button" onClick={() => setTextImportOpen(true)}>
-                  <ClipboardPaste size={13} /> Smart Text-Import
-                </button>
-                <button type="button" onClick={() => setScannerModalOpen(true)}>
-                  <FileScan size={13} /> Zeugnis-Scanner (PDF/OCR)
-                </button>
-                <button type="button" onClick={() => setSettingsModal({ open: true, tab: 'backup' })}>
-                  <Database size={13} /> Backup (JSON)
-                </button>
-                <button type="button" onClick={() => window.print()}>
-                  <Printer size={13} /> Drucken / PDF
-                </button>
-                <div className="tools-divider" />
-                <button type="button" onClick={() => setInfoModalOpen(true)}>
-                  <BookOpen size={13} /> Bayern-Schul-Guide & Ferien
-                </button>
-                <button type="button" onClick={() => setTourOpen(true)}>
-                  <HelpCircle size={13} /> Einführungstour (? Tour)
-                </button>
-                <div className="tools-divider" />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFontScale((v) => (v === 'normal' ? 'large' : v === 'large' ? 'xlarge' : 'normal'))
-                  }
-                >
-                  Schriftgröße: {fontScale === 'normal' ? 'Normal → A+' : fontScale === 'large' ? 'Groß → A++' : 'Sehr groß → A'}
-                </button>
-                <button type="button" onClick={() => setHighContrast((v) => !v)}>
-                  Hoher Kontrast: {highContrast ? 'An' : 'Aus'}
-                </button>
-              </div>
-            )}
-          </div>
+          <span className="sm-user-chip" title={effectiveUser.email}>
+            <UserIcon size={12} />
+            <span>{effectiveUser.name}</span>
+          </span>
 
           <button
             type="button"
@@ -882,555 +849,793 @@ export const App: React.FC = () => {
             title={theme === 'dark' ? 'Hell-Modus aktivieren' : 'Dark-Mode aktivieren'}
             aria-label="Design umschalten"
           >
-            {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
           </button>
 
           <button
             type="button"
             className="topbar-btn"
-            onClick={() => setSettingsModal({ open: true, tab: 'profile' })}
-            title="Einstellungen & Push"
+            onClick={() => (user ? setSettingsModal({ open: true, tab: 'profile' }) : setCloudSyncOpen(true))}
+            title="Einstellungen & Konto"
+            aria-label="Einstellungen"
           >
-            <Settings size={13} />
+            <Settings size={14} />
           </button>
 
-          <button type="button" className="topbar-btn" onClick={handleLogout} title="Abmelden">
-            <LogOut size={13} />
+          <button
+            type="button"
+            className="topbar-btn"
+            onClick={handleLogout}
+            title={guestMode && !user ? 'Demo verlassen / Anmelden' : 'Abmelden'}
+            aria-label="Abmelden"
+          >
+            <LogOut size={14} />
           </button>
         </div>
       </header>
-      {toolsMenuOpen && (
-        <>
-          <div
-            className="tools-backdrop"
-            onClick={() => setToolsMenuOpen(false)}
-            aria-hidden="true"
-          />
-          <div
-            className="tools-dropdown"
-            role="menu"
-            style={{ top: toolsMenuPos.top, right: toolsMenuPos.right }}
-            onClick={() => setToolsMenuOpen(false)}
-          >
-            <button type="button" role="menuitem" onClick={() => setAppImportOpen(true)}>
-              <Database size={13} /> Daten aus anderer App importieren
-            </button>
-            <button type="button" role="menuitem" onClick={() => setTextImportOpen(true)}>
-              <ClipboardPaste size={13} /> Smart Text-Import
-            </button>
-            <button type="button" role="menuitem" onClick={() => setScannerModalOpen(true)}>
-              <FileScan size={13} /> Zeugnis-Scanner (PDF/OCR)
-            </button>
-            <button type="button" role="menuitem" onClick={() => setSettingsModal({ open: true, tab: 'backup' })}>
-              <Database size={13} /> Backup (JSON)
-            </button>
-            <button type="button" role="menuitem" onClick={() => window.print()}>
-              <Printer size={13} /> Drucken / PDF
-            </button>
-            <div className="tools-divider" />
-            <button type="button" role="menuitem" onClick={() => setInfoModalOpen(true)}>
-              <BookOpen size={13} /> Bayern-Schul-Guide &amp; Ferien
-            </button>
-            <button type="button" role="menuitem" onClick={() => setTourOpen(true)}>
-              <HelpCircle size={13} /> Einführungstour (? Tour)
-            </button>
-            <div className="tools-divider" />
+
+      {/* Schulmanager Workspace: Linke Modul-Sidebar + Hauptbereich */}
+      <div className="sm-workspace">
+        {sidebarOpen && (
+          <div className="sm-sidebar-backdrop" onClick={closeSidebar} aria-hidden="true" />
+        )}
+
+        <aside className={`sm-sidebar${sidebarOpen ? ' open' : ''}`} aria-label="Modul-Navigation">
+          <nav className="sm-sidebar-nav">
+            <div className="sm-sidebar-group">
+              <div className="sm-sidebar-label">Startseite</div>
+              <button
+                type="button"
+                className="sm-nav-item active"
+                onClick={() => {
+                  closeSidebar();
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <LayoutDashboard size={16} strokeWidth={1.75} />
+                <span>Übersicht</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  document.getElementById('faecher-panel')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                <BookOpen size={16} strokeWidth={1.75} />
+                <span>Noten &amp; Fächer</span>
+                {subjects.length > 0 && <span className="sm-nav-badge">{subjects.length}</span>}
+              </button>
+            </div>
+
+            <div className="sm-sidebar-group">
+              <div className="sm-sidebar-label">Schulalltag</div>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setTimetableOpen(true);
+                }}
+              >
+                <Clock size={16} strokeWidth={1.75} />
+                <span>Stundenplan</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setTasksOpen(true);
+                }}
+              >
+                <CheckSquare size={16} strokeWidth={1.75} />
+                <span>Hausaufgaben</span>
+                {openTasksCount > 0 && <span className="sm-nav-badge">{openTasksCount}</span>}
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setCalendarModalOpen(true);
+                }}
+              >
+                <Calendar size={16} strokeWidth={1.75} />
+                <span>Kalender (iCal)</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setSchulmanagerImportOpen(true);
+                }}
+              >
+                <FileInput size={16} strokeWidth={1.75} />
+                <span>Schulmanager-Import</span>
+              </button>
+            </div>
+
+            <div className="sm-sidebar-group" data-tour="import-backup">
+              <div className="sm-sidebar-label">Noten &amp; Rechner</div>
+              <button
+                type="button"
+                data-tour="sim-toggle"
+                className={`sm-nav-item${simMode ? ' sim-on' : ''}`}
+                onClick={() => {
+                  closeSidebar();
+                  setSimMode((v) => !v);
+                }}
+              >
+                <FlaskConical size={16} strokeWidth={1.75} />
+                <span>Simulation</span>
+                {simMode && <span className="sm-nav-badge warn">{simGrades.length}</span>}
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                disabled={subjects.length === 0}
+                onClick={() => {
+                  closeSidebar();
+                  setSimulatorModal({ open: true });
+                }}
+              >
+                <Calculator size={16} strokeWidth={1.75} />
+                <span>Wunschnoten-Rechner</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setExamCalcOpen(true);
+                }}
+              >
+                <Award size={16} strokeWidth={1.75} />
+                <span>Abschluss-Rechner</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setStatsModalOpen(true);
+                }}
+              >
+                <BarChart3 size={16} strokeWidth={1.75} />
+                <span>Notenentwicklung</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setScansModal({ open: true });
+                }}
+              >
+                <FileText size={16} strokeWidth={1.75} />
+                <span>Prüfungs-Scans</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setScannerModalOpen(true);
+                }}
+              >
+                <FileScan size={16} strokeWidth={1.75} />
+                <span>Zeugnis-Scanner (OCR)</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setTextImportOpen(true);
+                }}
+              >
+                <ClipboardPaste size={16} strokeWidth={1.75} />
+                <span>Smart Text-Import</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setAppImportOpen(true);
+                }}
+              >
+                <Database size={16} strokeWidth={1.75} />
+                <span>App-Import (CSV/OCR)</span>
+              </button>
+            </div>
+
+            <div className="sm-sidebar-group">
+              <div className="sm-sidebar-label">Eltern &amp; Portal</div>
+              {user && (
+                <button
+                  type="button"
+                  className="sm-nav-item"
+                  onClick={() => {
+                    closeSidebar();
+                    setParentShareOpen(true);
+                  }}
+                >
+                  <Users size={16} strokeWidth={1.75} />
+                  <span>Mit Eltern teilen</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  window.history.pushState({}, '', '/app?role=parent');
+                  setRouteView('parent');
+                }}
+              >
+                <Users size={16} strokeWidth={1.75} />
+                <span>Eltern-Ansicht</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setProfileModalOpen(true);
+                }}
+              >
+                <GraduationCap size={16} strokeWidth={1.75} />
+                <span>Schulart &amp; Profile</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setCloudSyncOpen(true);
+                }}
+              >
+                <Cloud size={16} strokeWidth={1.75} />
+                <span>Cloud-Sync</span>
+              </button>
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setInfoModalOpen(true);
+                }}
+              >
+                <BookOpen size={16} strokeWidth={1.75} />
+                <span>Bayern-Guide &amp; Ferien</span>
+              </button>
+              {user && (
+                <button
+                  type="button"
+                  className="sm-nav-item"
+                  onClick={() => {
+                    closeSidebar();
+                    setSettingsModal({ open: true, tab: 'backup' });
+                  }}
+                >
+                  <Database size={16} strokeWidth={1.75} />
+                  <span>Backup (JSON)</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="sm-nav-item"
+                onClick={() => {
+                  closeSidebar();
+                  setTourOpen(true);
+                }}
+              >
+                <HelpCircle size={16} strokeWidth={1.75} />
+                <span>Einführungstour</span>
+              </button>
+            </div>
+          </nav>
+
+          <div className="sm-sidebar-footer">
             <button
               type="button"
-              role="menuitem"
               onClick={() =>
                 setFontScale((v) => (v === 'normal' ? 'large' : v === 'large' ? 'xlarge' : 'normal'))
               }
+              title="Schriftgröße umschalten"
             >
-              Schriftgröße: {fontScale === 'normal' ? 'Normal → A+' : fontScale === 'large' ? 'Groß → A++' : 'Sehr groß → A'}
+              {fontScale === 'normal' ? 'A+' : fontScale === 'large' ? 'A++' : 'A'}
             </button>
-            <button type="button" role="menuitem" onClick={() => setHighContrast((v) => !v)}>
-              Hoher Kontrast: {highContrast ? 'An' : 'Aus'}
+            <button
+              type="button"
+              onClick={() => setHighContrast((v) => !v)}
+              title="Hohen Kontrast umschalten"
+            >
+              Kontrast: {highContrast ? 'An' : 'Aus'}
+            </button>
+            <button type="button" onClick={() => window.print()} title="Notenblatt drucken / PDF">
+              <Printer size={12} /> PDF
             </button>
           </div>
-        </>
-      )}
-      <div className="app-subbar">
-        <span>
-          <strong>{schoolCfg.name}</strong> · Schuljahr {effectiveUser.school_year || '2026/2027'}
-          {effectiveUser.school_class ? ` · Klasse ${effectiveUser.school_class}` : ''}
-        </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            className="topbar-btn"
-            style={{ padding: '3px 9px', fontSize: 12 }}
-            onClick={() => setAppImportOpen(true)}
-          >
-            App-Import (CSV / OCR)
-          </button>
-          <button
-            type="button"
-            className="btn-accent"
-            style={{ padding: '4px 10px', fontSize: 12 }}
-            onClick={() => setGradeModal({ open: true, grade: null })}
-          >
-            + Note eintragen
-          </button>
-        </div>
-      </div>
+        </aside>
 
-      <main id="main-content" className="container fade-in">
-        {guestMode && !user && (
-          <div
-            className="alert alert-error"
-            style={{
-              marginBottom: 12,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap',
-            }}
-          >
-            <span>
-              <strong>Demo-Modus (App testen):</strong> Hier wird nichts gespeichert. Erstelle einen kostenlosen Account, damit alle deine Noten sicher auf dem Server gespeichert werden!
-            </span>
-            <button type="button" className="btn-sm btn-primary" onClick={handleLogout}>
-              Jetzt Account erstellen / Einloggen
-            </button>
-          </div>
-        )}
-        {simMode && (
-          <div
-            className="alert alert-warn"
-            style={{
-              marginBottom: 14,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap',
-            }}
-          >
-            <span>
-              <strong>Simulations-Modus aktiv:</strong> Neue Noten über &bdquo;+&ldquo; werden nur temporär (gestrichelt) getestet und nicht gespeichert.
-            </span>
-            {simGrades.length > 0 && (
-              <button type="button" className="btn-sm" onClick={() => setSimGrades([])}>
-                Simulation zurücksetzen ({simGrades.length})
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* 3-spaltige Dashboard-Kacheln oben */}
-        <section className="dash-cards">
-          {/* a) Aktueller Notenstand & Vorrückungs-Check */}
-          <div
-            data-tour="status-card"
-            className={`dash-card accent-${regStatus.level}`}
-          >
-            <div className="dash-card-header">
-              <span>Aktueller Notenstand ({schoolCfg.regulation})</span>
-              <button
-                type="button"
-                className="btn-sm num"
-                onClick={() => setOnlyPromotion((v) => !v)}
-              >
-                {onlyPromotion ? 'Vorrückung (X)' : 'Alle Fächer'}
-              </button>
-            </div>
-            <div className="dash-card-body">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <img
-                  src={
-                    overallAvg === null
-                      ? '/assets/empty-grades.jpg'
-                      : regStatus.level === 'bad' || regStatus.level === 'warn'
-                      ? '/assets/status-risk.jpg'
-                      : '/assets/status-safe.jpg'
+        <div className="sm-content-col">
+          <main id="main-content" className="container fade-in">
+            {/* Schulmanager Page Header */}
+            <div className="sm-page-head">
+              <div>
+                <h1 className="sm-page-title">Übersicht</h1>
+                <p className="sm-page-sub">
+                  {effectiveUser.name}
+                  {effectiveUser.school_class ? ` · Klasse ${effectiveUser.school_class}` : ''} ·{' '}
+                  {schoolCfg.name} · Schuljahr {effectiveUser.school_year} · {semesterLabel}
+                </p>
+              </div>
+              <div className="sm-page-actions">
+                <button
+                  type="button"
+                  className="btn-sm"
+                  onClick={() => setSubjectModal({ open: true, subject: null })}
+                >
+                  <Plus size={13} /> Fach anlegen
+                </button>
+                <button
+                  type="button"
+                  className="btn-sm btn-primary"
+                  disabled={subjects.length === 0}
+                  onClick={() =>
+                    setGradeModal({ open: true, grade: null, defaultSubjectId: subjects[0]?.id })
                   }
-                  alt="Notenstatus Maskottchen"
-                  style={{
-                    width: 62,
-                    height: 62,
-                    borderRadius: '50%',
-                    objectFit: 'cover',
-                    flexShrink: 0,
-                    background: '#fff',
-                    border: '1px solid var(--border)',
-                  }}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-                    <div
-                      className={`num ${overallAvg !== null ? getScaleColorClass(overallAvg, scale) : ''}`}
-                      style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}
-                    >
-                      {overallAvg !== null
-                        ? scale === '0-15'
-                          ? `${formatAvg(overallAvg)} Pkt.`
-                          : `Ø ${formatAvg(overallAvg)}`
-                        : '–'}
-                    </div>
-                    {scale === '0-15' && overallAvg !== null && (
-                      <span className="badge badge-primary num">
-                        ≈ Note {pointsToAbiGrade(overallAvg).toFixed(1).replace('.', ',')}
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontWeight: 600, fontSize: 12.5, marginTop: 2 }}>{regStatus.headline}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{regStatus.detail}</div>
-                </div>
+                >
+                  <Plus size={13} /> Note eintragen
+                </button>
               </div>
-              {riskTip && (
-                <div style={{ fontSize: 11.5, color: 'var(--primary)', marginTop: 2, fontWeight: 500 }}>
-                  {riskTip}
-                </div>
-              )}
             </div>
-          </div>
 
-          {/* b) Kommende Termine (bereinigte iCal-Liste ohne Duplikate) */}
-          <div className="dash-card accent-blue">
-            <div className="dash-card-header">
-              <span>Kommende Termine (iCal)</span>
-              <div style={{ display: 'flex', gap: 4 }}>
-                <button type="button" className="btn-sm" onClick={handleSync} disabled={syncing} title="Kalender jetzt synchronisieren">
-                  <RefreshCw size={11} className={syncing ? 'spin' : ''} />
-                </button>
-                <button type="button" className="btn-sm" onClick={() => setCalendarModalOpen(true)}>
-                  <Calendar size={11} />
+            {guestMode && !user && (
+              <div
+                className="alert alert-warn"
+                style={{
+                  marginBottom: 14,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>
+                  <strong>Demo-Modus:</strong> Eingaben werden hier nicht dauerhaft gespeichert. Erstelle einen kostenlosen Account für sichere Speicherung.
+                </span>
+                <button type="button" className="btn-sm btn-primary" onClick={handleLogout}>
+                  Account erstellen / Anmelden
                 </button>
               </div>
-            </div>
-            <div className="dash-card-body">
-              {feedOutdatedNotices.length > 0 && upcomingEvents.length === 0 && (
-                <div className="alert alert-warn" style={{ marginBottom: 8, fontSize: 11.5 }}>
-                  {feedOutdatedNotices[0]}
+            )}
+
+            {simMode && (
+              <div
+                className="alert alert-warn"
+                style={{
+                  marginBottom: 14,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>
+                  <strong>Simulations-Modus aktiv:</strong> Neue Noten über &bdquo;+&ldquo; werden nur temporär (gestrichelt) getestet und nicht gespeichert.
+                </span>
+                {simGrades.length > 0 && (
+                  <button type="button" className="btn-sm" onClick={() => setSimGrades([])}>
+                    Simulation zurücksetzen ({simGrades.length})
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* 3 Schulmanager-Startseiten-Kacheln */}
+            <section className="dash-cards" aria-label="Startseiten-Kacheln">
+              {/* 1. Kachel: Notenstand & Vorrückung */}
+              <div data-tour="status-card" className={`dash-card accent-${regStatus.level}`}>
+                <div className="dash-card-header">
+                  <span className="sm-tile-title">
+                    <GraduationCap size={15} strokeWidth={1.9} />
+                    <span>Notenstand ({schoolCfg.regulation})</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-sm num"
+                    onClick={() => setOnlyPromotion((v) => !v)}
+                  >
+                    {onlyPromotion ? 'Vorrückung (X)' : 'Alle Fächer'}
+                  </button>
                 </div>
-              )}
-              {upcomingEvents.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {feedOutdatedNotices.length === 0 && 'Keine anstehenden Termine. '}
+                <div className="dash-card-body">
+                  <div className="sm-kpi-row">
+                    <div>
+                      <div
+                        className={`sm-kpi-number ${overallAvg !== null ? getScaleColorClass(overallAvg, scale) : ''}`}
+                      >
+                        {overallAvg !== null
+                          ? scale === '0-15'
+                            ? `${formatAvg(overallAvg)} Pkt.`
+                            : `Ø ${formatAvg(overallAvg)}`
+                          : '–'}
+                      </div>
+                      {scale === '0-15' && overallAvg !== null && (
+                        <span className="badge badge-primary num" style={{ marginTop: 4 }}>
+                          ≈ Note {pointsToAbiGrade(overallAvg).toFixed(1).replace('.', ',')}
+                        </span>
+                      )}
+                    </div>
+                    <span className={`sm-status-pill level-${regStatus.level}`}>
+                      {regStatus.headline}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                    {regStatus.detail}
+                  </div>
+                  {riskTip && <div className="sm-tip-box">{riskTip}</div>}
+                </div>
+              </div>
+
+              {/* 2. Kachel: Klassenarbeiten (im klassischen Schulmanager-Kachel-Stil) */}
+              <div className="dash-card accent-exam">
+                <div className="dash-card-header">
+                  <span className="sm-tile-title">
+                    <CalendarCheck size={15} strokeWidth={1.9} />
+                    <span>Klassenarbeiten</span>
+                    <span className="badge badge-exam num">{upcomingExams.length}</span>
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn-sm"
+                      title="Klassenarbeiten aus Schulmanager (Screenshot oder Text) importieren"
+                      onClick={() => setSchulmanagerImportOpen(true)}
+                    >
+                      Import
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-sm"
+                      title="Prüfung manuell eintragen"
+                      onClick={() => {
+                        setManualExamOpen((v) => !v);
+                        if (!meSubject && subjects[0]) setMeSubject(subjects[0].short_name);
+                      }}
+                    >
+                      <Plus size={11} /> Neu
+                    </button>
+                  </div>
+                </div>
+                <div className="dash-card-body">
+                  {manualExamOpen && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!meTitle.trim() || !meDate) return;
+                        await api('/calendar/manual-exam', {
+                          method: 'POST',
+                          body: JSON.stringify({
+                            subject_hint: meSubject,
+                            title: meTitle,
+                            date: meDate,
+                          }),
+                        });
+                        setMeTitle('');
+                        setManualExamOpen(false);
+                        await loadData();
+                      }}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                        padding: 8,
+                        background: 'var(--surface-alt)',
+                        border: '1px solid var(--border)',
+                        borderRadius: 'var(--radius-sm)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <select value={meSubject} onChange={(e) => setMeSubject(e.target.value)} style={{ width: 74 }}>
+                          <option value="">Fach</option>
+                          {subjects.map((s) => (
+                            <option key={s.id} value={s.short_name}>
+                              {s.short_name}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          required
+                          value={meTitle}
+                          onChange={(e) => setMeTitle(e.target.value)}
+                          placeholder="z. B. 2. Schulaufgabe"
+                          style={{ flex: 1, minWidth: 100 }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <input
+                          type="date"
+                          required
+                          className="num"
+                          value={meDate}
+                          onChange={(e) => setMeDate(e.target.value)}
+                          style={{ flex: 1 }}
+                        />
+                        <button type="submit" className="btn-sm btn-primary">
+                          Speichern
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {upcomingExams.length === 0 ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                      Keine anstehenden Klassenarbeiten eingetragen. Nutze <strong>Import</strong> (Schulmanager-Screenshot/Text) oder <strong>+ Neu</strong>.
+                    </div>
+                  ) : (
+                    <div className="mini-event-list">
+                      {upcomingExams.map((ev) => {
+                        const d = new Date(ev.start_date);
+                        const dateStr = d.toLocaleDateString('de-DE', {
+                          weekday: 'short',
+                          day: '2-digit',
+                          month: '2-digit',
+                        });
+                        const timeStr = ev.all_day
+                          ? ''
+                          : ` · ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+                        return (
+                          <div key={ev.id} className="mini-event">
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {ev.subject_hint && (
+                                <strong style={{ color: 'var(--primary)', marginRight: 5 }}>
+                                  {ev.subject_hint}
+                                </strong>
+                              )}
+                              <span>{ev.title}</span>
+                            </span>
+                            <span className="sm-date-badge exam">
+                              {dateStr}
+                              {timeStr}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 3. Kachel: Termine (iCal) */}
+              <div className="dash-card accent-blue">
+                <div className="dash-card-header">
+                  <span className="sm-tile-title">
+                    <Calendar size={15} strokeWidth={1.9} />
+                    <span>Termine (iCal)</span>
+                  </span>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn-sm"
+                      onClick={handleSync}
+                      disabled={syncing}
+                      title="Kalender jetzt synchronisieren"
+                    >
+                      <RefreshCw size={12} className={syncing ? 'spin' : ''} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-sm"
+                      onClick={() => setCalendarModalOpen(true)}
+                      title="Kalender & Schulportale einrichten"
+                    >
+                      Einrichten
+                    </button>
+                  </div>
+                </div>
+                <div className="dash-card-body">
+                  {feedOutdatedNotices.length > 0 && upcomingEvents.length === 0 && (
+                    <div className="alert alert-warn" style={{ marginBottom: 4, fontSize: 12 }}>
+                      {feedOutdatedNotices[0]}
+                    </div>
+                  )}
+                  {upcomingEvents.length === 0 ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                      {feedOutdatedNotices.length === 0 && 'Keine anstehenden Termine im Kalender. '}
+                      <div style={{ marginTop: 8 }}>
+                        <button
+                          type="button"
+                          className="btn-sm"
+                          onClick={() => setCalendarModalOpen(true)}
+                        >
+                          <Calendar size={12} /> iCal-Feed verbinden
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mini-event-list">
+                      {upcomingEvents.map((ev) => (
+                        <div key={ev.id} className="mini-event">
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {ev.title}
+                          </span>
+                          <span className="sm-date-badge">
+                            {new Date(ev.start_date).toLocaleDateString('de-DE', {
+                              day: '2-digit',
+                              month: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Kompakte Schulmanager-Fächerübersicht */}
+            <section id="faecher-panel" className="panel" data-tour="subject-table">
+              <div className="panel-header">
+                <div className="panel-title">
+                  <BookOpen size={16} strokeWidth={1.9} />
+                  <span>Fächerübersicht — {schoolCfg.shortName}</span>
+                  <span className="badge num">{subjects.length} Fächer</span>
+                  <span className="badge num">{effectiveGrades.length} Noten</span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     className="btn-sm"
-                    style={{ marginTop: 4 }}
-                    onClick={() => setCalendarModalOpen(true)}
+                    onClick={handleExportCsv}
+                    disabled={subjects.length === 0}
                   >
-                    Kalender &amp; Portal einrichten
-                  </button>
-                </div>
-              ) : (
-                <div className="mini-event-list">
-                  {upcomingEvents.map((ev) => (
-                    <div key={ev.id} className="mini-event">
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {ev.title}
-                      </span>
-                      <span className="num" style={{ color: 'var(--text-muted)', flexShrink: 0 }}>
-                        {new Date(ev.start_date).toLocaleDateString('de-DE', {
-                          day: '2-digit',
-                          month: '2-digit',
-                        })}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* c) Anstehende Leistungsnachweise */}
-          <div className="dash-card accent-exam">
-            <div className="dash-card-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span>Anstehende Leistungsnachweise</span>
-                <span className="badge badge-exam num">{upcomingExams.length}</span>
-              </div>
-              <button
-                type="button"
-                className="btn-sm"
-                title="Prüfung manuell eintragen"
-                onClick={() => {
-                    setManualExamOpen((v) => !v);
-                    if (!meSubject && subjects[0]) setMeSubject(subjects[0].short_name);
-                  }}
-                >
-                  <Plus size={11} /> Prüfung
-                </button>
-            </div>
-            <div className="dash-card-body">
-              {manualExamOpen && (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!meTitle.trim() || !meDate) return;
-                    await api('/calendar/manual-exam', {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        subject_hint: meSubject,
-                        title: meTitle,
-                        date: meDate,
-                      }),
-                    });
-                    setMeTitle('');
-                    setManualExamOpen(false);
-                    await loadData();
-                  }}
-                  style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}
-                >
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <select value={meSubject} onChange={(e) => setMeSubject(e.target.value)} style={{ width: 74 }}>
-                      <option value="">Fach</option>
-                      {subjects.map((s) => (
-                        <option key={s.id} value={s.short_name}>
-                          {s.short_name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      required
-                      value={meTitle}
-                      onChange={(e) => setMeTitle(e.target.value)}
-                      placeholder="z. B. 2. Schulaufgabe"
-                      style={{ flex: 1, minWidth: 100 }}
-                    />
-                  </div>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <input
-                      type="date"
-                      required
-                      className="num"
-                      value={meDate}
-                      onChange={(e) => setMeDate(e.target.value)}
-                      style={{ flex: 1 }}
-                    />
-                    <button type="submit" className="btn-sm btn-primary">
-                      Speichern
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {upcomingExams.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Aktuell keine anstehenden Prüfungen im Kalender. Nutze oben <strong>+ Prüfung</strong> als Fallback.
-                </div>
-              ) : (
-                <div className="mini-event-list">
-                  {upcomingExams.map((ev) => {
-                    const d = new Date(ev.start_date);
-                    const dateStr = d.toLocaleDateString('de-DE', {
-                      weekday: 'short',
-                      day: '2-digit',
-                      month: '2-digit',
-                    });
-                    const timeStr = ev.all_day
-                      ? ''
-                      : ` · ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
-                    return (
-                      <div key={ev.id} className="mini-event">
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {ev.subject_hint && (
-                            <strong style={{ color: 'var(--primary)', marginRight: 5 }}>
-                              [{ev.subject_hint}]
-                            </strong>
-                          )}
-                          {ev.title}
-                        </span>
-                        <span className="num" style={{ color: 'var(--bad)', fontWeight: 600, flexShrink: 0 }}>
-                          {dateStr}
-                          {timeStr}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              <button
-                type="button"
-                className="btn-sm"
-                style={{ width: '100%', marginTop: 8, justifyContent: 'center' }}
-                onClick={() => setSchulmanagerImportOpen(true)}
-              >
-                Aus Schulmanager importieren
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Kompakte Haupttabelle */}
-        <section className="panel" data-tour="subject-table">
-          <div className="panel-header">
-            <div className="panel-title">
-              <span>Fächerübersicht — {schoolCfg.shortName}</span>
-              <span className="badge num">{subjects.length} Fächer</span>
-              <span className="badge num">{effectiveGrades.length} Noten</span>
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-sm"
-                onClick={() => setExamCalcOpen(true)}
-              >
-                <Award size={13} /> Abschluss-Rechner
-              </button>
-              <button
-                type="button"
-                className="btn-sm"
-                onClick={() => setSimulatorModal({ open: true })}
-                disabled={subjects.length === 0}
-              >
-                <Calculator size={13} /> Wunsch-Rechner
-              </button>
-              <button type="button" className="btn-sm" onClick={() => setStatsModalOpen(true)}>
-                <BarChart3 size={13} /> Statistik
-              </button>
-              <button type="button" className="btn-sm" onClick={() => setScannerModalOpen(true)}>
-                <FileScan size={13} /> Zeugnis-Scanner
-              </button>
-              <button type="button" className="btn-sm" onClick={handleExportCsv} disabled={subjects.length === 0}>
-                CSV
-              </button>
-              <button type="button" className="btn-sm" onClick={handleSeedDefaults}>
-                Standardfächer
-              </button>
-              <button
-                type="button"
-                className="btn-sm"
-                onClick={() => setSubjectModal({ open: true, subject: null })}
-              >
-                <Plus size={13} /> Fach
-              </button>
-              <button
-                type="button"
-                className="btn-sm btn-primary"
-                disabled={subjects.length === 0}
-                onClick={() =>
-                  setGradeModal({ open: true, grade: null, defaultSubjectId: subjects[0]?.id })
-                }
-              >
-                <Plus size={13} /> Note
-              </button>
-            </div>
-          </div>
-
-          {subjects.length > 0 && (
-            <div className="filter-bar">
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Fach oder Lehrkraft suchen..."
-                style={{ flex: '1 1 180px' }}
-              />
-              <select
-                value={subjectFilter}
-                onChange={(e) => setSubjectFilter(e.target.value as 'all' | 'promo' | 'graded' | 'risk')}
-              >
-                <option value="all">Alle Fächer</option>
-                <option value="promo">Nur Vorrückung (X)</option>
-                <option value="graded">Nur mit Noten</option>
-                <option value="risk">
-                  {scale === '0-15' ? 'Unterpunktet (< 5 Pkt.)' : 'Gefährdet (≥ 4,5)'}
-                </option>
-              </select>
-              <select
-                value={subjectSort}
-                onChange={(e) => setSubjectSort(e.target.value as 'default' | 'worst' | 'best' | 'az')}
-              >
-                <option value="default">Sort: Standard</option>
-                <option value="worst">Schlechteste zuerst</option>
-                <option value="best">Beste zuerst</option>
-                <option value="az">Alphabetisch A–Z</option>
-              </select>
-              <button
-                type="button"
-                className="btn-sm"
-                onClick={() => setSettingsModal({ open: true, tab: 'push' })}
-              >
-                <Bell size={12} /> Push
-              </button>
-            </div>
-          )}
-
-          {(guestMode || effectiveGrades.length === 0) && (
-            <div
-              style={{
-                padding: '10px 14px',
-                borderBottom: '1px solid var(--border)',
-                background: 'var(--primary-soft)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--primary)' }}>
-                Schnellstart in 3 Schritten:
-              </div>
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 }}>
-                <span style={{ color: subjects.length > 0 ? 'var(--good)' : 'var(--text)' }}>
-                  {subjects.length > 0 ? '✓' : '1.'} Fächer anlegen
-                </span>
-                <span style={{ color: effectiveGrades.length > 0 ? 'var(--good)' : 'var(--text)' }}>
-                  {effectiveGrades.length > 0 ? '✓' : '2.'} Erste Note über „+“ eintragen
-                </span>
-                <span style={{ color: overallAvg !== null ? 'var(--good)' : 'var(--text)' }}>
-                  {overallAvg !== null ? '✓' : '3.'} Schnitt & Vorrückungsstatus oben ansehen
-                </span>
-              </div>
-              {guestMode && effectiveGrades.length === 0 && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn-sm btn-primary" onClick={handleLoadDemoData}>
-                    Mit Beispieldaten starten (Demo)
+                    <Download size={12} /> CSV
                   </button>
                   <button type="button" className="btn-sm" onClick={handleSeedDefaults}>
-                    Nur leere Standardfächer laden
+                    Standardfächer
                   </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {subjects.length > 0 && (
-            <div style={{ padding: '6px 14px', borderBottom: '1px solid var(--border)', fontSize: 11.5, color: 'var(--text-muted)', background: 'var(--surface)' }}>
-              <strong>Rechenregel:</strong> {schoolCfg.bigLabel} zählen doppelt (2:1) gegenüber {schoolCfg.smallLabel} (1×). Die Spalte <strong>Zgn.</strong> ist eine unverbindliche Zeugnis-Schätzung.
-            </div>
-          )}
-
-          {subjects.length === 0 ? (
-            <div
-              className="panel-body"
-              style={{
-                color: 'var(--text-muted)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 16,
-                flexWrap: 'wrap',
-              }}
-            >
-              <img
-                src="/assets/empty-grades.jpg"
-                alt="Noch keine Fächer vorhanden"
-                style={{
-                  width: 84,
-                  height: 84,
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  flexShrink: 0,
-                  background: '#fff',
-                  border: '1px solid var(--border)',
-                }}
-              />
-              <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div>
-                  Noch keine Fächer vorhanden. Lade die bayerischen Standardfächer oder importiere deine Noten per Text-Import / Zeugnis-Scanner.
-                </div>
-                <div>
-                  <button type="button" className="btn-primary" onClick={handleSeedDefaults}>
-                    Bayerische Standardfächer anlegen
+                  <button
+                    type="button"
+                    className="btn-sm"
+                    onClick={() => setSubjectModal({ open: true, subject: null })}
+                  >
+                    <Plus size={13} /> Fach
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-sm btn-primary"
+                    disabled={subjects.length === 0}
+                    onClick={() =>
+                      setGradeModal({ open: true, grade: null, defaultSubjectId: subjects[0]?.id })
+                    }
+                  >
+                    <Plus size={13} /> Note
                   </button>
                 </div>
               </div>
-            </div>
-          ) : (
+
+              {subjects.length > 0 && (
+                <div className="filter-bar">
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Fach oder Lehrkraft suchen..."
+                    style={{ flex: '1 1 180px' }}
+                  />
+                  <select
+                    value={subjectFilter}
+                    onChange={(e) => setSubjectFilter(e.target.value as 'all' | 'promo' | 'graded' | 'risk')}
+                  >
+                    <option value="all">Alle Fächer</option>
+                    <option value="promo">Nur Vorrückung (X)</option>
+                    <option value="graded">Nur mit Noten</option>
+                    <option value="risk">
+                      {scale === '0-15' ? 'Unterpunktet (< 5 Pkt.)' : 'Gefährdet (≥ 4,5)'}
+                    </option>
+                  </select>
+                  <select
+                    value={subjectSort}
+                    onChange={(e) => setSubjectSort(e.target.value as 'default' | 'worst' | 'best' | 'az')}
+                  >
+                    <option value="default">Sortierung: Standard</option>
+                    <option value="worst">Schlechteste zuerst</option>
+                    <option value="best">Beste zuerst</option>
+                    <option value="az">Alphabetisch A–Z</option>
+                  </select>
+                  {user && (
+                    <button
+                      type="button"
+                      className="btn-sm"
+                      onClick={() => setSettingsModal({ open: true, tab: 'push' })}
+                    >
+                      <Bell size={12} /> Push
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {(guestMode || effectiveGrades.length === 0) && (
+                <div
+                  style={{
+                    padding: '10px 16px',
+                    borderBottom: '1px solid var(--border)',
+                    background: 'var(--primary-soft)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--primary)' }}>
+                    Schnellstart in 3 Schritten:
+                  </div>
+                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12.5 }}>
+                    <span style={{ color: subjects.length > 0 ? 'var(--good)' : 'var(--text)' }}>
+                      {subjects.length > 0 ? '✓' : '1.'} Fächer anlegen
+                    </span>
+                    <span style={{ color: effectiveGrades.length > 0 ? 'var(--good)' : 'var(--text)' }}>
+                      {effectiveGrades.length > 0 ? '✓' : '2.'} Erste Note über „+“ eintragen
+                    </span>
+                    <span style={{ color: overallAvg !== null ? 'var(--good)' : 'var(--text)' }}>
+                      {overallAvg !== null ? '✓' : '3.'} Schnitt &amp; Vorrückungsstatus oben prüfen
+                    </span>
+                  </div>
+                  {guestMode && effectiveGrades.length === 0 && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button type="button" className="btn-sm btn-primary" onClick={handleLoadDemoData}>
+                        Mit Beispieldaten starten (Demo)
+                      </button>
+                      <button type="button" className="btn-sm" onClick={handleSeedDefaults}>
+                        Nur leere Standardfächer laden
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {subjects.length > 0 && (
+                <div
+                  style={{
+                    padding: '7px 16px',
+                    borderBottom: '1px solid var(--border)',
+                    fontSize: 12,
+                    color: 'var(--text-muted)',
+                    background: 'var(--surface)',
+                  }}
+                >
+                  <strong>Rechenregel:</strong> {schoolCfg.bigLabel} zählen doppelt (2:1) gegenüber{' '}
+                  {schoolCfg.smallLabel} (1×). Die Spalte <strong>Zgn.</strong> zeigt die gerundete Zeugnis-Schätzung.
+                </div>
+              )}
+
+              {subjects.length === 0 ? (
+                <div className="sm-empty-state">
+                  <span className="sm-empty-icon" aria-hidden="true">
+                    <BookOpen size={24} strokeWidth={1.7} />
+                  </span>
+                  <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ color: 'var(--text-body)', fontSize: 13.5 }}>
+                      Noch keine Fächer vorhanden. Lade die bayerischen Standardfächer oder importiere deine Noten per Text-Import / Zeugnis-Scanner.
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button type="button" className="btn-primary" onClick={handleSeedDefaults}>
+                        Bayerische Standardfächer anlegen
+                      </button>
+                      <button type="button" onClick={() => setTextImportOpen(true)}>
+                        <ClipboardPaste size={13} /> Smart Text-Import
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
             <div className="table-wrap">
               <table className="subject-table">
                 <thead>
@@ -1703,11 +1908,13 @@ export const App: React.FC = () => {
               </table>
             </div>
           )}
-        </section>
-      </main>
+              </section>
+            </main>
 
-      <FeedbackFooter isAdmin={Boolean(effectiveUser.is_admin)} />
-      <CookieBanner />
+            <FeedbackFooter isAdmin={Boolean(effectiveUser.is_admin)} />
+          </div>
+        </div>
+        <CookieBanner />
 
       {/* Modals */}
       <OnboardingTour
