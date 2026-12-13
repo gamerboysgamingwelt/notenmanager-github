@@ -33,15 +33,18 @@ const SUBJECT_ALIASES: Array<{ short: string; names: string[] }> = [
   { short: 'BwR', names: ['bwr', 'betriebswirtschaftslehre', 'rechnungswesen', 'betriebswirtschaft'] },
   { short: 'WR', names: ['wirtschaft und recht', 'wirtschaft', 'wr'] },
   { short: 'F', names: ['französisch', 'franzoesisch'] },
+  { short: 'L', names: ['latein'] },
+  { short: 'Sp', names: ['spanisch'] },
   { short: 'Ku', names: ['kunst', 'kunsterziehung'] },
   { short: 'Mu', names: ['musik'] },
   { short: 'We', names: ['werken'] },
   { short: 'Sm', names: ['sport', 'sport männlich', 'sport weiblich'] },
-  { short: 'Ev', names: ['evangelische religionslehre', 'evangelisch', 'religion evangelisch'] },
-  { short: 'K', names: ['katholische religionslehre', 'katholisch', 'religion katholisch'] },
+  { short: 'Ev', names: ['evangelische religionslehre', 'evangelisch', 'religion evangelisch', 'ev. religion'] },
+  { short: 'K', names: ['katholische religionslehre', 'katholisch', 'religion katholisch', 'kath. religion'] },
   { short: 'Eth', names: ['ethik'] },
   { short: 'EG', names: ['ernährung und gesundheit', 'haushalt und ernährung', 'ernährung'] },
   { short: 'Soz', names: ['sozialwesen'] },
+  { short: 'HSU', names: ['heimat- und sachunterricht', 'hsu', 'sachunterricht'] },
 ];
 
 /**
@@ -111,12 +114,27 @@ export function matchSubjectToUser(rawSubject: string, subjects: Subject[]): str
   return clean.slice(0, 20);
 }
 
+function detectExamKind(line: string): ExamKind {
+  if (/kurzarbeit|\bka\b/i.test(line)) return 'Kurzarbeit';
+  if (/stegreif|\bex\b/i.test(line)) return 'Stegreifaufgabe/Ex';
+  if (/mündlich|muendlich|referat|präsentation|vortrag|abfrage/i.test(line)) return 'Mündlich';
+  return 'Schulaufgabe';
+}
+
+function cleanSubjectPhrase(phrase: string): string {
+  return phrase
+    .replace(/\b(?:1\.|2\.|3\.|4\.)?\s*(?:schulaufgabe|kurzarbeit|stegreifaufgabe|probe|probearbeit|klausur|prüfung|referat|abfrage|ex|ka|sa)\b/gi, '')
+    .replace(/\b(?:am|im|in|um|bei)\b$/gi, '')
+    .replace(/[|:•·\-–,;/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
- * Parst Zeilen im Format der Schulmanager-Klassenarbeiten-Kachel:
- *   "Werken  Do., 10.12., 4. Stunde"
- *   "Physik  Fr., 11.12., 4. Stunde"
- *   "Politik und Gesellschaft  Di., 15.12., 6,5. Stunde"
- *   "Englisch  Mi., 16.12."
+ * Parst Prüfungstermine flexibel aus unterschiedlichsten Portalen & Notizen:
+ *   - Schulmanager: "Werken  Do., 10.12., 4. Stunde"
+ *   - WebUntis / Eltern-Portal / Klassenchat: "17.12.2026 Mathematik 2. Schulaufgabe"
+ *   - Eigene Notizen: "Fr 11.12. Physik Kurzarbeit 3. Std." oder "2026-12-16 Englisch SA"
  */
 export function parseSchulmanagerExamText(
   text: string,
@@ -130,38 +148,78 @@ export function parseSchulmanagerExamText(
 
   // Wenn OCR Fachname und Datum auf zwei aufeinanderfolgende Zeilen trennt, zusammenführen
   const mergedLines: string[] = [];
-  const dateOnlyStartRe = /^(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?,?\s*)?\d{1,2}\.\d{1,2}\./i;
+  const dateOnlyStartRe = /^(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?,?\s*)?(?:\d{1,2}\.\d{1,2}\.|\d{4}-\d{2}-\d{2})/i;
 
   for (let i = 0; i < rawLines.length; i++) {
     const line = rawLines[i];
-    if (dateOnlyStartRe.test(line) && mergedLines.length > 0 && !/\d{1,2}\.\d{1,2}\./.test(mergedLines[mergedLines.length - 1])) {
+    if (
+      dateOnlyStartRe.test(line) &&
+      mergedLines.length > 0 &&
+      !/\d{1,2}\.\d{1,2}\.|\d{4}-\d{2}-\d{2}/.test(mergedLines[mergedLines.length - 1])
+    ) {
       mergedLines[mergedLines.length - 1] = `${mergedLines[mergedLines.length - 1]} ${line}`;
     } else {
       mergedLines.push(line);
     }
   }
 
-  // Hauptmuster: <Fach> [Wochentag.,] <TT>.<MM>.[JJJJ][, <Stunde>]
-  const rowRe =
+  // Muster 1: <Fach> [Wochentag.,] <TT>.<MM>.[JJJJ][, <Stunde>]
+  const subjectFirstRe =
     /^(.+?)\s+(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?,?\s*)?(\d{1,2})\.(\d{1,2})\.(\d{2,4})?(?:[,\s]+(\d+(?:[.,]\d+)?\.?\s*(?:Stunde|Std\.?)))?/i;
+
+  // Muster 2: [Wochentag.,] <TT>.<MM>.[JJJJ] <Rest mit Fach / Prüfungsart>
+  const dateFirstRe =
+    /^(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?,?\s*)?(\d{1,2})\.(\d{1,2})\.(\d{2,4})?\s+(.+)$/i;
+
+  // Muster 3: ISO <YYYY-MM-DD> <Rest mit Fach>
+  const isoFirstRe = /^(\d{4})-(\d{2})-(\d{2})\s+(.+)$/;
+
+  const lessonRe = /(\d+(?:[.,]\d+)?\.?\s*(?:Stunde|Std\.?))/i;
 
   const results: ParsedSchulmanagerExam[] = [];
   const seen = new Set<string>();
 
   for (let idx = 0; idx < mergedLines.length; idx++) {
     const line = mergedLines[idx];
-    const m = line.match(rowRe);
-    if (!m) continue;
 
-    const rawSubject = m[1].replace(/[|:•·\-–]+$/g, '').trim();
-    const day = parseInt(m[2], 10);
-    const month = parseInt(m[3], 10);
-    const explicitYear = m[4] ? parseInt(m[4], 10) : undefined;
-    const rawLesson = m[5] ? m[5].trim() : '';
+    let rawSubject = '';
+    let date = '';
+    let rawLesson = '';
 
-    if (!rawSubject || day < 1 || day > 31 || month < 1 || month > 12) continue;
+    const isoM = line.match(isoFirstRe);
+    const dateM = !isoM ? line.match(dateFirstRe) : null;
+    const subjM = !isoM && !dateM ? line.match(subjectFirstRe) : null;
 
-    const date = resolveSchoolYearDate(day, month, explicitYear, refDate);
+    if (isoM) {
+      date = `${isoM[1]}-${isoM[2]}-${isoM[3]}`;
+      const rest = isoM[4];
+      const lm = rest.match(lessonRe);
+      rawLesson = lm ? lm[1].trim() : '';
+      rawSubject = cleanSubjectPhrase(lm ? rest.replace(lm[0], '') : rest);
+    } else if (dateM) {
+      const day = parseInt(dateM[1], 10);
+      const month = parseInt(dateM[2], 10);
+      const explicitYear = dateM[3] ? parseInt(dateM[3], 10) : undefined;
+      if (day < 1 || day > 31 || month < 1 || month > 12) continue;
+      date = resolveSchoolYearDate(day, month, explicitYear, refDate);
+      const rest = dateM[4];
+      const lm = rest.match(lessonRe);
+      rawLesson = lm ? lm[1].trim() : '';
+      rawSubject = cleanSubjectPhrase(lm ? rest.replace(lm[0], '') : rest);
+    } else if (subjM) {
+      const day = parseInt(subjM[2], 10);
+      const month = parseInt(subjM[3], 10);
+      const explicitYear = subjM[4] ? parseInt(subjM[4], 10) : undefined;
+      if (day < 1 || day > 31 || month < 1 || month > 12) continue;
+      date = resolveSchoolYearDate(day, month, explicitYear, refDate);
+      rawLesson = subjM[5] ? subjM[5].trim() : '';
+      rawSubject = cleanSubjectPhrase(subjM[1]);
+    } else {
+      continue;
+    }
+
+    if (!rawSubject || !date) continue;
+
     const subjectHint = matchSubjectToUser(rawSubject, subjects);
     const lesson = rawLesson.replace(/Std\.?$/i, 'Stunde');
 
@@ -169,19 +227,13 @@ export function parseSchulmanagerExamText(
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
 
-    // Optional Prüfungsart aus der Zeile ableiten, Standard: Schulaufgabe
-    let examType: ExamKind = 'Schulaufgabe';
-    if (/kurzarbeit|\bka\b/i.test(line)) examType = 'Kurzarbeit';
-    else if (/stegreif|\bex\b/i.test(line)) examType = 'Stegreifaufgabe/Ex';
-    else if (/mündlich|muendlich|referat/i.test(line)) examType = 'Mündlich';
-
     results.push({
       id: `sm-${Date.now()}-${idx}`,
       rawSubject,
       subjectHint,
       date,
       lesson,
-      examType,
+      examType: detectExamKind(line),
       selected: true,
     });
   }

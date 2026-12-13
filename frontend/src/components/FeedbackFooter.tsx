@@ -82,7 +82,7 @@ export const FeedbackFooter: React.FC<Props> = ({ isAdmin = false }) => {
       <div className="footer-inner">
         <div>
           <div className="panel-title" style={{ marginBottom: 10 }}>
-            Vorschläge & Bug-Reports
+            Ideen, Wünsche &amp; Bug-Reports
           </div>
           {msg && (
             <div className={`alert ${msg.type === 'success' ? 'alert-success' : 'alert-error'}`} style={{ marginBottom: 8 }}>
@@ -97,7 +97,7 @@ export const FeedbackFooter: React.FC<Props> = ({ isAdmin = false }) => {
                 style={{ flex: 1 }}
                 onClick={() => setCategory('Vorschlag')}
               >
-                Vorschlag
+                Idee / Wunsch
               </button>
               <button
                 type="button"
@@ -105,7 +105,7 @@ export const FeedbackFooter: React.FC<Props> = ({ isAdmin = false }) => {
                 style={{ flex: 1 }}
                 onClick={() => setCategory('Bug-Report')}
               >
-                Bug-Report
+                Fehler melden
               </button>
             </div>
             <input
@@ -114,7 +114,7 @@ export const FeedbackFooter: React.FC<Props> = ({ isAdmin = false }) => {
               maxLength={120}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Kurzer Titel..."
+              placeholder="Worum geht's kurz?"
             />
             <textarea
               required
@@ -123,27 +123,27 @@ export const FeedbackFooter: React.FC<Props> = ({ isAdmin = false }) => {
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Beschreibung deines Vorschlags oder Fehlers..."
+              placeholder="Schreib uns gerne, was wir verbessern oder ergänzen können..."
             />
             <button type="submit" className="btn-primary" disabled={sending}>
               <Send size={13} />
-              {sending ? 'Sende...' : 'Absenden'}
+              {sending ? 'Wird gesendet...' : 'Feedback absenden'}
             </button>
           </form>
         </div>
 
         <div>
           <div className="panel-title" style={{ marginBottom: 10 }}>
-            <span>Eingereichte Ideen & Meldungen ({items.length})</span>
+            <span>Rückmeldungen aus der Community ({items.length})</span>
             {isAdmin && (
               <span className="badge badge-primary">
-                <Shield size={11} /> Admin / Dev aktiv
+                <Shield size={11} /> Admin aktiv
               </span>
             )}
           </div>
           {items.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-              Noch keine Einträge vorhanden.
+            <div style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>
+              Noch keine Einträge vorhanden — du kannst jederzeit den ersten Vorschlag da lassen.
             </div>
           ) : (
             <div className="feedback-list">

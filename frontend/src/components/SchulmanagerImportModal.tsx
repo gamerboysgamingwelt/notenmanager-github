@@ -33,12 +33,12 @@ export const SchulmanagerImportModal: React.FC<Props> = ({ subjects, onImport, o
       if (parsed.length === 0) {
         setStatusMsg({
           type: 'error',
-          text: 'Es wurden keine Termine im Schulmanager-Format erkannt. Prüfe den Text oder wechsle auf den Tab „Text einfügen“.',
+          text: 'Es wurden leider keine Termine erkannt. Schreib z. B. „17.12. Mathe Schulaufgabe“ oder „Physik Fr., 11.12., 4. Stunde“.',
         });
       } else {
         setStatusMsg({
           type: 'info',
-          text: `${parsed.length} ${parsed.length === 1 ? 'Termin' : 'Termine'} erkannt. Bitte kurz prüfen und übernehmen.`,
+          text: `${parsed.length} ${parsed.length === 1 ? 'Prüfungstermin' : 'Prüfungstermine'} erkannt. Kurz drüberschauen und direkt übernehmen:`,
         });
       }
     },
@@ -142,17 +142,17 @@ export const SchulmanagerImportModal: React.FC<Props> = ({ subjects, onImport, o
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+      <div className="modal modal-wide" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <span className="panel-title">Aus Schulmanager übernehmen (Klassenarbeiten)</span>
+          <span className="panel-title">Prüfungen &amp; Termine importieren</span>
           <button type="button" className="btn-sm" onClick={onClose} aria-label="Schließen">
             <X size={14} />
           </button>
         </div>
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-            Importiere deine anstehenden Klassenarbeiten aus der Schulmanager-Übersicht per Screenshot (lokale OCR im Browser) oder per kopiertem Text.
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            Funktioniert mit <strong>WebUntis, Schulmanager Online, Eltern-Portal, bycs/mebis, IServ, EduPage</strong> oder einfach einer kopierten Liste aus dem Klassenchat — per Screenshot (lokale OCR) oder Text.
           </div>
 
           {/* Tabs */}
@@ -251,7 +251,7 @@ export const SchulmanagerImportModal: React.FC<Props> = ({ subjects, onImport, o
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder={
-                  'Beispiel aus der Schulmanager-Tabelle:\nWerken  Do., 10.12., 4. Stunde\nPhysik  Fr., 11.12., 4. Stunde\nPolitik und Gesellschaft  Di., 15.12., 6,5. Stunde\nEnglisch  Mi., 16.12.'
+                  'Beispiele (jedes Format klappt):\n17.12. Mathematik 2. Schulaufgabe\nPhysik  Fr., 11.12., 4. Stunde\nDi 15.12. Politik und Gesellschaft Kurzarbeit\n2026-12-18 Englisch Stegreifaufgabe'
                 }
                 style={{ width: '100%', resize: 'vertical', fontSize: 12 }}
               />

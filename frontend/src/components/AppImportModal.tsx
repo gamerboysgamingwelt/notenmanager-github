@@ -194,17 +194,23 @@ export const AppImportModal: React.FC<Props> = ({ subjects, scale, onImport, onC
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 820 }}>
+      <div
+        className="modal modal-wide"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: 820 }}
+      >
         <div className="modal-header">
-          <span className="panel-title">Daten aus anderer App importieren</span>
+          <span className="panel-title">Noten aus jeder App oder Tabelle importieren</span>
           <button type="button" className="btn-sm" onClick={onClose} aria-label="Schließen">
             <X size={14} />
           </button>
         </div>
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-            Übernimm bestehende Fächer und Noten aus anderen Noten-Apps (z. B. Noten-App, Grades, MyHomework), Excel-/Google-Sheets-Tabellen oder Screenshots.
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            Hol deine bestehenden Fächer und Noten einfach rüber — egal ob aus <strong>Noten-App, Beste Schule, Schulmanager, WebUntis, Excel/Google Sheets, JSON-Backups</strong> oder direkt per Screenshot/Copy-Paste.
           </div>
 
           {/* 3 Tabs */}

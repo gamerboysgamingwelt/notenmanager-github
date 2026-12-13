@@ -214,9 +214,9 @@ export const CalendarSettingsModal: React.FC<Props> = ({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+      <div className="modal modal-wide" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <span className="panel-title">Kalender &amp; Daten-Import (Schulportale)</span>
+          <span className="panel-title">Schulportale &amp; Kalender verbinden</span>
           <button type="button" className="btn-sm" onClick={onClose} aria-label="Schließen">
             <X size={14} />
           </button>
@@ -226,7 +226,7 @@ export const CalendarSettingsModal: React.FC<Props> = ({
           {/* 1. Portal-Auswahl */}
           <div>
             <div className="form-label" style={{ marginBottom: 6 }}>
-              1. Schulportal / Datenquelle wählen
+              1. Womit möchtest du deine Termine synchronisieren?
             </div>
             <div className="portal-grid" role="radiogroup" aria-label="Schulportal auswählen">
               {PORTAL_OPTIONS.map((opt) => {

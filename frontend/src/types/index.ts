@@ -13,7 +13,15 @@ export type SchoolTypeId =
 export type GradingScale = '1-6' | '0-15';
 export type SemesterFilter = 'all' | '1' | '2';
 
-export type PortalId = 'schulmanager' | 'webuntis' | 'elternportal' | 'other_ics' | 'none';
+export type PortalId =
+  | 'schulmanager'
+  | 'webuntis'
+  | 'elternportal'
+  | 'mebis_bycs'
+  | 'iserv_edupage'
+  | 'personal_cal'
+  | 'other_ics'
+  | 'none';
 
 export interface ProfileCalendarFeed {
   id: string;

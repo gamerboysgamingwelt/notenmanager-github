@@ -1169,16 +1169,16 @@ export const LandingPage: React.FC<Props> = ({ onOpenApp, hasExistingData = fals
                 </div>
                 <div className="nm-compat-rows">
                   <div className="nm-compat-row">
-                    <span className="nm-compat-row-name">Schulmanager Online</span>
-                    <span className="nm-compat-row-tag">iCal-Feed + OCR-Import</span>
+                    <span className="nm-compat-row-name">WebUntis &amp; Eltern-Portal</span>
+                    <span className="nm-compat-row-tag">iCal (.ics) + OCR-Import</span>
                   </div>
                   <div className="nm-compat-row">
-                    <span className="nm-compat-row-name">WebUntis</span>
-                    <span className="nm-compat-row-tag">iCal (.ics) Termine</span>
+                    <span className="nm-compat-row-name">bycs / mebis, IServ &amp; EduPage</span>
+                    <span className="nm-compat-row-tag">Kalender-Feeds (.ics)</span>
                   </div>
                   <div className="nm-compat-row">
-                    <span className="nm-compat-row-name">Eltern-Portal</span>
-                    <span className="nm-compat-row-tag">Kalender-Anbindung</span>
+                    <span className="nm-compat-row-name">Schulmanager &amp; Noten-Apps</span>
+                    <span className="nm-compat-row-tag">CSV / JSON / Screenshot</span>
                   </div>
                   <div className="nm-compat-row">
                     <span className="nm-compat-row-name">Lokaler Browser-Speicher</span>

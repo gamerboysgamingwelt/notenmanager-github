@@ -134,17 +134,24 @@ export const AuthView: React.FC<Props> = ({
         </div>
       </header>
 
+      {/* Zweite Navy-Leiste wie auf der Hauptseite (#0e3b68) */}
+      <div className="sm-subbar" style={{ justifyContent: 'center', textAlign: 'center' }}>
+        <span>
+          Funktioniert mit <strong>allen bayerischen Schularten</strong> sowie WebUntis, Schulmanager, Eltern-Portal, bycs/mebis &amp; CSV-Importen.
+        </span>
+      </div>
+
       {/* Zentrierte Schulmanager-Anmeldekarte */}
       <main className="sm-auth-main">
         <div className={`sm-auth-card${mode === 'register' ? ' register-wide' : ''}`}>
           <div className="sm-auth-head">
             <h1 className="sm-auth-title">
-              {mode === 'login' ? 'Anmeldung im Notenmanager' : 'Kostenloses Konto anlegen'}
+              {mode === 'login' ? 'Schön, dass du da bist!' : 'In einer Minute startklar'}
             </h1>
             <p className="sm-auth-subtitle">
               {mode === 'login'
-                ? 'Melde dich mit deinen Zugangsdaten an, um Noten, Termine und Scans zu verwalten.'
-                : 'Wähle deine bayerische Schulart — alle Gewichtungen und Fächer werden automatisch eingerichtet.'}
+                ? 'Melde dich an, um deine Noten, anstehenden Prüfungen und Scans direkt weiterzuführen.'
+                : 'Wähle deine bayerische Schulart — passende Fächer und Gewichtungen richten wir gleich mit ein.'}
             </p>
           </div>
 
