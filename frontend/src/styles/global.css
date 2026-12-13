@@ -520,7 +520,7 @@ button:disabled {
   flex-direction: column;
   position: sticky;
   top: 52px;
-  height: calc(100vh - 52px);
+  max-height: calc(100vh - 52px);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -528,15 +528,15 @@ button:disabled {
 
 .sm-sidebar-nav {
   flex: 1;
-  padding: 8px 0;
+  padding: 6px 0;
 }
 
 .sm-sidebar-group {
-  margin-bottom: 8px;
+  margin-bottom: 5px;
 }
 
 .sm-sidebar-label {
-  padding: 3px 14px 3px;
+  padding: 2px 14px 2px;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -547,8 +547,8 @@ button:disabled {
 .sm-nav-item {
   width: 100%;
   justify-content: flex-start;
-  gap: 9px;
-  padding: 6px 14px;
+  gap: 8px;
+  padding: 4.5px 14px;
   border: none;
   border-left: 3px solid transparent;
   border-radius: 0;

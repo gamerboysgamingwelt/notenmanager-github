@@ -1430,9 +1430,10 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   className="btn-sm"
-                  onClick={() => setSubjectModal({ open: true, subject: null })}
+                  disabled={subjects.length === 0}
+                  onClick={() => setSimulatorModal({ open: true })}
                 >
-                  <Plus size={13} /> Fach anlegen
+                  <Calculator size={13} /> Wunschnoten-Rechner
                 </button>
               </div>
             </div>
@@ -1737,6 +1738,9 @@ export const App: React.FC = () => {
                                   </strong>
                                 )}
                                 <span>{ev.title}</span>
+                                <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 6 }}>
+                                  ({countdown.label})
+                                </span>
                               </span>
                               <div className="sm-exam-row-actions">
                                 <span
@@ -2304,7 +2308,7 @@ export const App: React.FC = () => {
                       <table className="subject-table">
                         <thead>
                           <tr>
-                            <th style={{ width: 210 }}>Fach</th>
+                            <th style={{ width: 240 }}>Fach</th>
                             <th>{schoolCfg.bigLabel}</th>
                             <th>{schoolCfg.smallLabel}</th>
                             <th style={{ textAlign: 'right', width: 112 }}>Schnitt</th>
@@ -2352,8 +2356,8 @@ export const App: React.FC = () => {
                                             </span>
                                           )}
                                         </div>
-                                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                                          {s.weighting_mode === '1:1' ? 'Alle 1-fach' : '2:1 Gewichtung'}
+                                        <div style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                          {s.weighting_mode === '1:1' ? '1-fach' : '2:1'}
                                           {s.teacher ? ` · ${s.teacher}` : ''}
                                         </div>
                                       </div>
