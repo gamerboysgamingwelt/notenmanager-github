@@ -15,6 +15,7 @@ interface Props {
   scale: GradingScale;
   schoolCfg: SchoolTypeConfig;
   activeProfile: SchoolProfile;
+  initialPhase?: 'portal' | 'tour';
   onUpdateProfileCalendar: (portal: PortalId, feeds: ProfileCalendarFeed[]) => void;
   onClose: () => void;
 }
@@ -24,10 +25,11 @@ export const OnboardingTour: React.FC<Props> = ({
   scale,
   schoolCfg,
   activeProfile,
+  initialPhase = 'portal',
   onUpdateProfileCalendar,
   onClose,
 }) => {
-  const [phase, setPhase] = useState<'portal' | 'tour'>('portal');
+  const [phase, setPhase] = useState<'portal' | 'tour'>(initialPhase);
   const [selectedPortal, setSelectedPortal] = useState<PortalId>(
     activeProfile.calendarPortal || 'schulmanager'
   );
@@ -63,7 +65,7 @@ export const OnboardingTour: React.FC<Props> = ({
       title: `${schoolCfg.bigLabel} vs. ${schoolCfg.smallLabel}`,
       body: isPoints
         ? `Große und kleine Leistungsnachweise werden sauber getrennt angezeigt. Knapp an der Punkteschwelle? Das "KIPPT"-Badge weist dich rechtzeitig darauf hin.`
-        : `Große Leistungsnachweise (Schulaufgaben 2×) und kleine Leistungsnachweise (1×) sind getrennt sichtbar. Bei knappen Schnitten (x,45–x,55) erscheint automatisch das "KIPPT"-Badge.`,
+        : `Große Leistungsnachweise (Schulaufgaben 2×) und kleine Leistungsnachweise (1×) sind getrennt sichtbar. Bei knappen Schnitten (x,45–x,55) erscheint automatisch das "KIPPT"-Badge. Ein Klick auf den Fachnamen zeigt dir den genauen Rechenweg!`,
     },
     {
       target: '[data-tour="quick-add"]',
@@ -72,26 +74,26 @@ export const OnboardingTour: React.FC<Props> = ({
     },
     {
       target: '[data-tour="sim-toggle"]',
-      title: 'Simulations-Modus & Wunsch-Rechner',
+      title: 'Was-wäre-wenn Simulation & Rechner',
       body: `Aktiviere "Simulation", um unverbindliche Test-Noten (gestrichelte Badges) einzutragen und den Einfluss auf Schnitt & Bestehen risikofrei vor der nächsten Prüfung zu testen.`,
     },
     {
       target: '[data-tour="import-backup"]',
-      title: 'Text-Import, Backup & PDF-Druck',
-      body: `Füge Notenzeilen per Copy-Paste über "Text-Import" ein, sichere deinen kompletten Stand als JSON-Backup oder drucke eine saubere Übersicht als PDF.`,
+      title: 'Import-Center, Rechner & Scans',
+      body: `Im Import-Center holst du Noten per CSV, Screenshot, Text oder Schulkalender (WebUntis, Schulmanager, Eltern-Portal, bycs) in Sekunden herein.`,
     },
   ];
 
   useEffect(() => {
     if (!open) return;
-    setPhase('portal');
+    setPhase(initialPhase);
     setStepIdx(0);
     setSelectedPortal(activeProfile.calendarPortal || 'schulmanager');
     setFeeds(activeProfile.calendarFeeds || []);
     setFeedUrl('');
     setFeedLabel('');
     setFeedback(null);
-  }, [open, activeProfile.id]);
+  }, [open, activeProfile.id, initialPhase]);
 
   useEffect(() => {
     if (!open || phase !== 'tour') return;

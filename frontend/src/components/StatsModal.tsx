@@ -1,49 +1,80 @@
 import React from 'react';
 import { BarChart3, X } from 'lucide-react';
-import { calcSubjectAverage, formatAvg, getGradeColorClass } from '../lib/grades';
-import { Grade, Subject } from '../types';
+import { formatAvg } from '../lib/grades';
+import {
+  calcWeightedSubjectAverage,
+  getScaleColorClass,
+  isBigGrade,
+} from '../lib/schoolSystems';
+import { Grade, GradingScale, Subject } from '../types';
 
 interface Props {
   subjects: Subject[];
   grades: Grade[];
+  scale?: GradingScale;
   onClose: () => void;
 }
 
-export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
-  const counts = [1, 2, 3, 4, 5, 6].map((n) => ({
-    grade: n,
-    count: grades.filter((g) => Math.round(g.value) === n).length,
-  }));
+export const StatsModal: React.FC<Props> = ({
+  subjects,
+  grades,
+  scale = '1-6',
+  onClose,
+}) => {
+  const isPoints = scale === '0-15';
+
+  const counts = isPoints
+    ? [
+        { label: '13–15 Pkt.', min: 13, max: 15, color: 'var(--grade-1)' },
+        { label: '10–12 Pkt.', min: 10, max: 12, color: 'var(--grade-2)' },
+        { label: '7–9 Pkt.', min: 7, max: 9, color: 'var(--grade-3)' },
+        { label: '5–6 Pkt.', min: 5, max: 6, color: 'var(--grade-4)' },
+        { label: '1–4 Pkt.', min: 1, max: 4, color: 'var(--grade-5)' },
+        { label: '0 Pkt.', min: 0, max: 0, color: 'var(--grade-6)' },
+      ].map((b) => ({
+        ...b,
+        count: grades.filter((g) => g.value >= b.min && g.value <= b.max).length,
+      }))
+    : [1, 2, 3, 4, 5, 6].map((n) => ({
+        label: `Note ${n}`,
+        count: grades.filter((g) => Math.round(g.value) === n).length,
+        color: `var(--grade-${n})`,
+      }));
+
   const maxCount = Math.max(1, ...counts.map((c) => c.count));
 
   const subjectAvgs = subjects
     .map((s) => ({
       subject: s,
-      avg: calcSubjectAverage(grades.filter((g) => g.subject_id === s.id)),
+      avg: calcWeightedSubjectAverage(
+        grades.filter((g) => g.subject_id === s.id),
+        s.weighting_mode || '2:1'
+      ),
     }))
     .filter((x): x is { subject: Subject; avg: number } => x.avg !== null)
-    .sort((a, b) => a.avg - b.avg);
+    .sort((a, b) => (isPoints ? b.avg - a.avg : a.avg - b.avg));
 
   const best = subjectAvgs[0] || null;
-  const worst = subjectAvgs[subjectAvgs.length - 1] || null;
+  const worst = subjectAvgs.length > 1 ? subjectAvgs[subjectAvgs.length - 1] : null;
 
-  const saGrades = grades.filter((g) => g.type === 'Schulaufgabe');
-  const otherGrades = grades.filter((g) => g.type !== 'Schulaufgabe');
-  const saAvg = calcSubjectAverage(saGrades);
-  const otherAvg = calcSubjectAverage(otherGrades);
+  const bigGrades = grades.filter(isBigGrade);
+  const smallGrades = grades.filter((g) => !isBigGrade(g));
+  const bigAvg = calcWeightedSubjectAverage(bigGrades, '1:1');
+  const smallAvg = calcWeightedSubjectAverage(smallGrades, '1:1');
 
-  // Build cumulative average trend over time (sorted by date)
   const chrono = [...grades].sort((a, b) => a.date.localeCompare(b.date));
   const trendPoints: Array<{ date: string; avg: number }> = [];
   let runSum = 0;
   let runW = 0;
   for (const g of chrono) {
-    runSum += g.value * g.weight;
-    runW += g.weight;
+    const w = g.weight > 0 ? g.weight : 1;
+    runSum += g.value * w;
+    runW += w;
     trendPoints.push({ date: g.date, avg: runSum / runW });
   }
-  const maxY = Math.max(6, ...trendPoints.map((p) => p.avg));
-  const minY = Math.min(1, ...trendPoints.map((p) => p.avg));
+
+  const maxY = isPoints ? 15 : 6;
+  const minY = isPoints ? 0 : 1;
   const svgW = 540;
   const svgH = 120;
   const polyPoints =
@@ -52,7 +83,7 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
           .map((p, i) => {
             const x = 16 + (i / (trendPoints.length - 1)) * (svgW - 32);
             const norm = (p.avg - minY) / Math.max(0.5, maxY - minY);
-            const y = maxY > 6 ? svgH - 16 - norm * (svgH - 32) : 16 + norm * (svgH - 32);
+            const y = isPoints ? svgH - 16 - norm * (svgH - 32) : 16 + norm * (svgH - 32);
             return `${x.toFixed(1)},${y.toFixed(1)}`;
           })
           .join(' ')
@@ -63,9 +94,9 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span className="panel-title">
-            <BarChart3 size={14} /> Noten-Statistik & Auswertung
+            <BarChart3 size={14} /> Noten-Statistik &amp; Auswertung
           </span>
-          <button className="btn-sm" onClick={onClose}>
+          <button type="button" className="btn-sm" onClick={onClose} aria-label="Schließen">
             <X size={14} />
           </button>
         </div>
@@ -74,10 +105,13 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
           <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 0 }}>
             <div className="kpi-cell">
               <div className="kpi-label">Bestes Fach</div>
-              <div className="mono" style={{ fontSize: 16, fontWeight: 700 }}>
+              <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>
                 {best ? (
                   <>
-                    {best.subject.short_name} · <span className={getGradeColorClass(best.avg)}>Ø {formatAvg(best.avg)}</span>
+                    {best.subject.short_name} ·{' '}
+                    <span className={getScaleColorClass(best.avg, scale)}>
+                      {isPoints ? `${formatAvg(best.avg)} Pkt.` : `Ø ${formatAvg(best.avg)}`}
+                    </span>
                   </>
                 ) : (
                   '–'
@@ -85,11 +119,14 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
               </div>
             </div>
             <div className="kpi-cell">
-              <div className="kpi-label">Schlechtestes Fach</div>
-              <div className="mono" style={{ fontSize: 16, fontWeight: 700 }}>
+              <div className="kpi-label">Aufhol-Fokus</div>
+              <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>
                 {worst ? (
                   <>
-                    {worst.subject.short_name} · <span className={getGradeColorClass(worst.avg)}>Ø {formatAvg(worst.avg)}</span>
+                    {worst.subject.short_name} ·{' '}
+                    <span className={getScaleColorClass(worst.avg, scale)}>
+                      {isPoints ? `${formatAvg(worst.avg)} Pkt.` : `Ø ${formatAvg(worst.avg)}`}
+                    </span>
                   </>
                 ) : (
                   '–'
@@ -97,37 +134,53 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
               </div>
             </div>
             <div className="kpi-cell">
-              <div className="kpi-label">Ø Schulaufgaben ({saGrades.length})</div>
-              <div className={`mono ${saAvg !== null ? getGradeColorClass(saAvg) : ''}`} style={{ fontSize: 18, fontWeight: 700 }}>
-                {formatAvg(saAvg)}
+              <div className="kpi-label">Ø Große LN ({bigGrades.length})</div>
+              <div
+                className={`num ${bigAvg !== null ? getScaleColorClass(bigAvg, scale) : ''}`}
+                style={{ fontSize: 18, fontWeight: 700 }}
+              >
+                {formatAvg(bigAvg)}
               </div>
             </div>
             <div className="kpi-cell">
-              <div className="kpi-label">Ø Kleine Leistungsn. ({otherGrades.length})</div>
-              <div className={`mono ${otherAvg !== null ? getGradeColorClass(otherAvg) : ''}`} style={{ fontSize: 18, fontWeight: 700 }}>
-                {formatAvg(otherAvg)}
+              <div className="kpi-label">Ø Kleine LN ({smallGrades.length})</div>
+              <div
+                className={`num ${smallAvg !== null ? getScaleColorClass(smallAvg, scale) : ''}`}
+                style={{ fontSize: 18, fontWeight: 700 }}
+              >
+                {formatAvg(smallAvg)}
               </div>
             </div>
           </div>
 
           {trendPoints.length >= 2 && (
-            <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: 12, background: 'var(--surface-alt)' }}>
+            <div
+              style={{
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-sm)',
+                padding: 12,
+                background: 'var(--surface-alt)',
+              }}
+            >
               <div className="form-label" style={{ marginBottom: 6 }}>
-                Schnitt-Verlauf über das Schuljahr ({trendPoints[0].date} → {trendPoints[trendPoints.length - 1].date})
+                Schnitt-Verlauf über das Schuljahr ({trendPoints[0].date || 'Start'} →{' '}
+                {trendPoints[trendPoints.length - 1].date || 'Aktuell'})
               </div>
               <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 110, display: 'block' }}>
-                <line x1="16" y1={svgH / 2} x2={svgW - 16} y2={svgH / 2} stroke="var(--border-strong)" strokeDasharray="3 3" />
-                <polyline
-                  fill="none"
-                  stroke="var(--primary)"
-                  strokeWidth="2.5"
-                  points={polyPoints}
+                <line
+                  x1="16"
+                  y1={svgH / 2}
+                  x2={svgW - 16}
+                  y2={svgH / 2}
+                  stroke="var(--border-strong)"
+                  strokeDasharray="3 3"
                 />
+                <polyline fill="none" stroke="var(--primary)" strokeWidth="2.5" points={polyPoints} />
               </svg>
             </div>
           )}
 
-          <div style={{ border: '1px solid var(--border)', padding: 12, background: 'var(--bg)' }}>
+          <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: 12, background: 'var(--bg)' }}>
             <div className="form-label" style={{ marginBottom: 10 }}>
               Notenverteilung ({grades.length} Noten gesamt)
             </div>
@@ -136,20 +189,28 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
                 const pct = grades.length > 0 ? Math.round((c.count / grades.length) * 100) : 0;
                 const barW = (c.count / maxCount) * 100;
                 return (
-                  <div key={c.grade} style={{ display: 'grid', gridTemplateColumns: '56px 1fr 72px', alignItems: 'center', gap: 10 }}>
-                    <span className={`mono ${getGradeColorClass(c.grade)}`} style={{ fontWeight: 700 }}>
-                      Note {c.grade}
+                  <div
+                    key={c.label}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '76px 1fr 72px',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <span className="num" style={{ fontWeight: 700, fontSize: 12 }}>
+                      {c.label}
                     </span>
-                    <div style={{ height: 14, background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
-                      <div
-                        style={{
-                          height: '100%',
-                          width: `${barW}%`,
-                          background: `var(--grade-${c.grade})`,
-                        }}
-                      />
+                    <div
+                      style={{
+                        height: 14,
+                        background: 'var(--surface-alt)',
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      <div style={{ height: '100%', width: `${barW}%`, background: c.color }} />
                     </div>
-                    <span className="mono" style={{ textAlign: 'right', fontSize: 12 }}>
+                    <span className="num" style={{ textAlign: 'right', fontSize: 12 }}>
                       {c.count} ({pct}%)
                     </span>
                   </div>
@@ -160,7 +221,9 @@ export const StatsModal: React.FC<Props> = ({ subjects, grades, onClose }) => {
         </div>
 
         <div className="modal-footer">
-          <button onClick={onClose}>Schließen</button>
+          <button type="button" onClick={onClose}>
+            Schließen
+          </button>
         </div>
       </div>
     </div>
