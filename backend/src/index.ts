@@ -42,9 +42,28 @@ app.use(
   })
 );
 
+const allowedOrigins = new Set(
+  [
+    process.env.FRONTEND_URL,
+    'https://notenmanager.ichbingamerboy.de',
+    'http://notenmanager.ichbingamerboy.de',
+    'https://app.notenmanager.ichbingamerboy.de',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:3001',
+    'http://127.0.0.1:3001',
+  ].filter((v): v is string => Boolean(v))
+);
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
   })
 );

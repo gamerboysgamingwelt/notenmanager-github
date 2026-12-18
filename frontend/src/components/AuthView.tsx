@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Lock, ShieldCheck, Users } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, Lock, ShieldCheck, Users } from 'lucide-react';
 import { api } from '../lib/api';
 import { loadProfiles, saveProfiles, SCHOOL_TYPES } from '../lib/schoolSystems';
 import { GradingScale, SchoolProfile, SchoolTypeId, User } from '../types';
@@ -10,6 +10,19 @@ interface Props {
   onOpenParent?: () => void;
   onOpenLanding?: () => void;
 }
+
+const SYNC_ERROR_MESSAGES: Record<string, string> = {
+  discord_not_configured: 'Discord-Anmeldung ist auf diesem Server aktuell nicht eingerichtet. Bitte melde dich mit E-Mail & Passwort an oder nutze den Demo-Modus.',
+  discord_config: 'Discord-Anmeldung abgebrochen oder unvollständig.',
+  discord_token: 'Discord-Token konnte nicht abgerufen werden. Bitte erneut versuchen.',
+  discord_user: 'Discord-Benutzerdaten konnten nicht geladen werden.',
+  discord_failed: 'Discord-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
+  google_not_configured: 'Google-Anmeldung ist auf diesem Server noch nicht eingerichtet.',
+  google_config: 'Google-Anmeldung abgebrochen oder unvollständig.',
+  google_token: 'Google-Token konnte nicht abgerufen werden.',
+  google_user: 'Google-Benutzerdaten konnten nicht geladen werden.',
+  google_failed: 'Google-Anmeldung fehlgeschlagen.',
+};
 
 export const AuthView: React.FC<Props> = ({
   onAuth,
@@ -30,6 +43,7 @@ export const AuthView: React.FC<Props> = ({
   };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [schoolClass, setSchoolClass] = useState('');
   const [schoolYear, setSchoolYear] = useState('2026/2027');
@@ -42,6 +56,17 @@ export const AuthView: React.FC<Props> = ({
   const [dsgvoAccepted, setDsgvoAccepted] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const qs = new URLSearchParams(window.location.search);
+    const syncErr = qs.get('sync_error');
+    if (syncErr) {
+      setError(SYNC_ERROR_MESSAGES[syncErr] || 'Anmeldung über Drittanbieter fehlgeschlagen.');
+      qs.delete('sync_error');
+      const nextQs = qs.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${nextQs ? `?${nextQs}` : ''}`);
+    }
+  }, []);
 
   const selectedCfg = SCHOOL_TYPES[schoolType];
 
@@ -56,11 +81,12 @@ export const AuthView: React.FC<Props> = ({
     e.preventDefault();
     setError('');
     setLoading(true);
+    const cleanEmail = email.trim();
     try {
       if (mode === 'login') {
         const res = await api<{ user: User }>('/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email: cleanEmail, password }),
         });
         onAuth(res.user);
       } else {
@@ -71,9 +97,9 @@ export const AuthView: React.FC<Props> = ({
         const res = await api<{ user: User }>('/auth/register', {
           method: 'POST',
           body: JSON.stringify({
-            email,
+            email: cleanEmail,
             password,
-            name,
+            name: name.trim(),
             school_class: schoolClass,
             school_year: schoolYear,
             school_type: schoolType,
@@ -310,6 +336,8 @@ export const AuthView: React.FC<Props> = ({
                 <input
                   type="email"
                   required
+                  autoComplete="email"
+                  inputMode="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@beispiel.de"
@@ -318,14 +346,28 @@ export const AuthView: React.FC<Props> = ({
 
               <div className="form-field">
                 <label className="form-label">Passwort</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mindestens 6 Zeichen"
-                />
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={mode === 'register' ? 6 : 1}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === 'register' ? 'Mindestens 6 Zeichen' : 'Dein Passwort'}
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-sm"
+                    onClick={() => setShowPassword((v) => !v)}
+                    title={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
+                    aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
+                    style={{ padding: '7px 9px', flexShrink: 0 }}
+                  >
+                    {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                </div>
               </div>
 
               {mode === 'register' && (

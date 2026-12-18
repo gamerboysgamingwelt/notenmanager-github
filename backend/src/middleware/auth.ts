@@ -35,8 +35,20 @@ export function signToken(userId: number): string {
   return jwt.sign({ userId }, JWT_SECRET, { expiresIn: '30d' });
 }
 
-export function setAuthCookie(res: Response, token: string): void {
-  const isSecure = process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
+export function shouldUseSecureCookie(req?: Request): boolean {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  if (!req) return false;
+  if (req.secure) return true;
+  const xfProto = req.headers['x-forwarded-proto'];
+  if (typeof xfProto === 'string' && xfProto.split(',')[0].trim().toLowerCase() === 'https') {
+    return true;
+  }
+  return false;
+}
+
+export function setAuthCookie(res: Response, token: string, req?: Request): void {
+  const isSecure = shouldUseSecureCookie(req);
   res.cookie(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -46,8 +58,13 @@ export function setAuthCookie(res: Response, token: string): void {
   });
 }
 
-export function clearAuthCookie(res: Response): void {
-  res.clearCookie(AUTH_COOKIE_NAME, { path: '/' });
+export function clearAuthCookie(res: Response, req?: Request): void {
+  res.clearCookie(AUTH_COOKIE_NAME, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: shouldUseSecureCookie(req),
+  });
 }
 
 export function requireAuth(req: AuthRequest, res: Response, next: NextFunction): void {

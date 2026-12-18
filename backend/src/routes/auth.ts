@@ -16,9 +16,9 @@ import { buildBavarianDefaultSubjects } from '../services/defaultSubjects';
 const router = Router();
 
 const registerSchema = z.object({
-  email: z.string().email('Ungültige E-Mail-Adresse').max(120),
+  email: z.string().trim().email('Ungültige E-Mail-Adresse').max(120),
   password: z.string().min(6, 'Passwort muss mindestens 6 Zeichen haben').max(100),
-  name: z.string().min(1, 'Name ist erforderlich').max(80),
+  name: z.string().trim().min(1, 'Name ist erforderlich').max(80),
   school_class: z.string().max(20).optional().default(''),
   school_year: z.string().max(20).optional().default('2026/2027'),
   school_type: z
@@ -42,8 +42,8 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().trim().email('Bitte gib eine gültige E-Mail-Adresse ein.'),
+  password: z.string().min(1, 'Bitte gib dein Passwort ein.'),
 });
 
 const profileSchema = z.object({
@@ -77,7 +77,7 @@ router.post('/register', async (req, res) => {
   } = parsed.data;
   const normalizedEmail = email.trim().toLowerCase();
 
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
+  const existing = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(normalizedEmail);
   if (existing) {
     res.status(409).json({ error: 'E-Mail-Adresse ist bereits registriert' });
     return;
@@ -129,30 +129,30 @@ router.post('/register', async (req, res) => {
   seedTx();
 
   const token = signToken(userId);
-  setAuthCookie(res, token);
+  setAuthCookie(res, token, req);
 
   const user = db
     .prepare(
-      `SELECT id, email, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
+      `SELECT id, email, name, school_class, school_year, school_type, grading_scale, branch, share_token, notify_3d, notify_1d, notify_day_of
        FROM users WHERE id = ?`
     )
-    .get(userId);
+    .get(userId) as Record<string, unknown>;
 
-  res.status(201).json({ user });
+  res.status(201).json({ user: { ...user, is_admin: isAdminEmail(String(user.email || '')) } });
 });
 
 router.post('/login', async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Ungültige E-Mail oder Passwort' });
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Ungültige E-Mail oder Passwort' });
     return;
   }
 
   const normalizedEmail = parsed.data.email.trim().toLowerCase();
   const row = db
     .prepare(
-      `SELECT id, email, password_hash, name, school_class, school_year, share_token, notify_3d, notify_1d, notify_day_of
-       FROM users WHERE email = ?`
+      `SELECT id, email, password_hash, name, school_class, school_year, school_type, grading_scale, branch, share_token, notify_3d, notify_1d, notify_day_of
+       FROM users WHERE lower(email) = ?`
     )
     .get(normalizedEmail) as
     | {
@@ -162,6 +162,9 @@ router.post('/login', async (req, res) => {
         name: string;
         school_class: string;
         school_year: string;
+        school_type: string;
+        grading_scale: string;
+        branch: string;
         share_token: string | null;
         notify_3d: number;
         notify_1d: number;
@@ -181,14 +184,14 @@ router.post('/login', async (req, res) => {
   }
 
   const token = signToken(row.id);
-  setAuthCookie(res, token);
+  setAuthCookie(res, token, req);
 
   const { password_hash: _, ...user } = row;
   res.json({ user: { ...user, is_admin: isAdminEmail(user.email) } });
 });
 
-router.post('/logout', (_req, res) => {
-  clearAuthCookie(res);
+router.post('/logout', (req, res) => {
+  clearAuthCookie(res, req);
   res.json({ ok: true });
 });
 

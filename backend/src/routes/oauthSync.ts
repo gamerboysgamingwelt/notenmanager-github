@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { db } from '../db/database';
-import { setAuthCookie, signToken } from '../middleware/auth';
+import { setAuthCookie, shouldUseSecureCookie, signToken } from '../middleware/auth';
 import { buildBavarianDefaultSubjects } from '../services/defaultSubjects';
 
 export const oauthRouter = Router();
@@ -20,16 +20,25 @@ interface OAuthUserRow {
 }
 
 function getBaseUrl(req: Request): string {
+  const xfProto = typeof req.headers['x-forwarded-proto'] === 'string'
+    ? req.headers['x-forwarded-proto'].split(',')[0].trim()
+    : '';
+  const xfHost = typeof req.headers['x-forwarded-host'] === 'string'
+    ? req.headers['x-forwarded-host'].split(',')[0].trim()
+    : '';
+  if (xfHost) {
+    return `${xfProto || req.protocol || 'https'}://${xfHost}`;
+  }
   if (process.env.FRONTEND_URL && !process.env.FRONTEND_URL.includes('localhost')) {
     return process.env.FRONTEND_URL.replace(/\/$/, '');
   }
-  const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'http';
+  const proto = xfProto || req.protocol || 'http';
   return `${proto}://${req.get('host')}`;
 }
 
-function setOAuthCookie(res: Response, userId: number): void {
+function setOAuthCookie(res: Response, userId: number, req?: Request): void {
   const token = jwt.sign({ oauthUserId: userId }, JWT_SECRET, { expiresIn: '60d' });
-  const isSecure = process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
+  const isSecure = shouldUseSecureCookie(req);
   res.cookie(OAUTH_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -115,7 +124,7 @@ async function ensureAppSessionForOAuth(
     isNewUser = true;
   }
 
-  setAuthCookie(res, signToken(appUserId));
+  setAuthCookie(res, signToken(appUserId), req);
   return { isNewUser };
 }
 
@@ -123,7 +132,7 @@ async function ensureAppSessionForOAuth(
 oauthRouter.get('/discord', (req, res) => {
   const clientId = process.env.DISCORD_CLIENT_ID;
   if (!clientId) {
-    res.status(503).send('Discord OAuth ist auf diesem Server noch nicht konfiguriert (DISCORD_CLIENT_ID fehlt).');
+    res.redirect('/app?sync_error=discord_not_configured');
     return;
   }
   const redirectUri = `${getBaseUrl(req)}/auth/discord/callback`;
@@ -138,7 +147,7 @@ oauthRouter.get('/discord/callback', async (req, res) => {
   const clientId = process.env.DISCORD_CLIENT_ID;
   const clientSecret = process.env.DISCORD_CLIENT_SECRET;
   if (!code || !clientId || !clientSecret) {
-    res.redirect('/?sync_error=discord_config');
+    res.redirect('/app?sync_error=discord_config');
     return;
   }
 
@@ -157,7 +166,7 @@ oauthRouter.get('/discord/callback', async (req, res) => {
     });
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
     if (!tokenJson.access_token) {
-      res.redirect('/?sync_error=discord_token');
+      res.redirect('/app?sync_error=discord_token');
       return;
     }
 
@@ -171,13 +180,13 @@ oauthRouter.get('/discord/callback', async (req, res) => {
       email?: string;
     };
     if (!userJson.id) {
-      res.redirect('/?sync_error=discord_user');
+      res.redirect('/app?sync_error=discord_user');
       return;
     }
 
     const displayName = userJson.global_name || userJson.username || 'Discord-Nutzer';
     const userId = upsertOAuthUser('discord', userJson.id, displayName);
-    setOAuthCookie(res, userId);
+    setOAuthCookie(res, userId, req);
     const { isNewUser } = await ensureAppSessionForOAuth(
       req,
       res,
@@ -186,9 +195,9 @@ oauthRouter.get('/discord/callback', async (req, res) => {
       displayName,
       userJson.email
     );
-    res.redirect(isNewUser ? '/?oauth_setup=1' : '/?sync_connected=discord');
+    res.redirect(isNewUser ? '/app?oauth_setup=1' : '/app?sync_connected=discord');
   } catch {
-    res.redirect('/?sync_error=discord_failed');
+    res.redirect('/app?sync_error=discord_failed');
   }
 });
 
@@ -196,7 +205,7 @@ oauthRouter.get('/discord/callback', async (req, res) => {
 oauthRouter.get('/google', (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) {
-    res.status(503).send('Google OAuth ist auf diesem Server noch nicht konfiguriert (GOOGLE_CLIENT_ID fehlt).');
+    res.redirect('/app?sync_error=google_not_configured');
     return;
   }
   const redirectUri = `${getBaseUrl(req)}/auth/google/callback`;
@@ -211,7 +220,7 @@ oauthRouter.get('/google/callback', async (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!code || !clientId || !clientSecret) {
-    res.redirect('/?sync_error=google_config');
+    res.redirect('/app?sync_error=google_config');
     return;
   }
 
@@ -230,7 +239,7 @@ oauthRouter.get('/google/callback', async (req, res) => {
     });
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
     if (!tokenJson.access_token) {
-      res.redirect('/?sync_error=google_token');
+      res.redirect('/app?sync_error=google_token');
       return;
     }
 
@@ -239,17 +248,17 @@ oauthRouter.get('/google/callback', async (req, res) => {
     });
     const userJson = (await userRes.json()) as { sub?: string; name?: string };
     if (!userJson.sub) {
-      res.redirect('/?sync_error=google_user');
+      res.redirect('/app?sync_error=google_user');
       return;
     }
 
     const displayName = userJson.name || 'Google-Nutzer';
     const userId = upsertOAuthUser('google', userJson.sub, displayName);
-    setOAuthCookie(res, userId);
+    setOAuthCookie(res, userId, req);
     const { isNewUser } = await ensureAppSessionForOAuth(req, res, 'google', userJson.sub, displayName);
-    res.redirect(isNewUser ? '/?oauth_setup=1' : '/?sync_connected=google');
+    res.redirect(isNewUser ? '/app?oauth_setup=1' : '/app?sync_connected=google');
   } catch {
-    res.redirect('/?sync_error=google_failed');
+    res.redirect('/app?sync_error=google_failed');
   }
 });
 

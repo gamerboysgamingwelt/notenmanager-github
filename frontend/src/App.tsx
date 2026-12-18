@@ -107,6 +107,7 @@ export const App: React.FC = () => {
     if (
       p === '/' &&
       !qs.has('sync_connected') &&
+      !qs.has('sync_error') &&
       !qs.has('oauth_setup') &&
       !window.location.hostname.startsWith('app.')
     ) {
@@ -699,6 +700,15 @@ export const App: React.FC = () => {
         onAuth={(u) => {
           setGuestMode(false);
           setUser(u);
+          if (window.location.pathname === '/login' || window.location.pathname === '/registrieren') {
+            window.history.replaceState({}, '', '/app');
+          }
+          if (u.school_type && u.grading_scale) {
+            const matched = profiles.find((p) => p.schoolType === u.school_type && p.gradingScale === u.grading_scale);
+            if (matched && matched.id !== activeId) {
+              handleSaveProfiles(profiles, matched.id);
+            }
+          }
         }}
         onLocalGuest={() => {
           setGuestMode(true);
